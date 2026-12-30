@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/index.js": {
+      "includeFiles": "{views/**,public/**}",
+      "maxDuration": 300
+    }
+  },
+  "regions": [
+    "bom1"
+  ]
+}

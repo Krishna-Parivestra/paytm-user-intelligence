@@ -1,0 +1,164 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: ${DB_MEMORY_LIMIT:-768m}
+    cpus: ${DB_CPUS:-1.0}
+    pids_limit: 256
+    shm_size: 128mb
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    command:
+      - postgres
+      - -c
+      - max_connections=24
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=384MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - autovacuum_work_mem=32MB
+      - -c
+      - max_parallel_workers=2
+      - -c
+      - max_parallel_workers_per_gather=1
+      - -c
+      - max_worker_processes=4
+      - -c
+      - wal_compression=on
+      - -c
+      - max_wal_size=512MB
+      - -c
+      - min_wal_size=80MB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - jit=off
+    environment:
+      POSTGRES_DB: paytm_bi
+      POSTGRES_USER: paytm_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      PAYTM_APP_DB_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
+      PAYTM_WORKER_DB_PASSWORD: ${POSTGRES_WORKER_PASSWORD:?Set POSTGRES_WORKER_PASSWORD in .env}
+    volumes:
+      - paytm_pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paytm_admin -d paytm_bi"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    image: paytm-user-intelligence:local
+    build: .
+    command: ["node", "scripts/migrate.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_ADMIN_URL: postgres://paytm_admin:${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}@db:5432/paytm_bi
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  bootstrap:
+    image: paytm-user-intelligence:local
+    build: .
+    command: ["node", "scripts/bootstrap.js"]
+    profiles: ["setup"]
+    environment:
+      NODE_ENV: production
+      DATABASE_ADMIN_URL: postgres://paytm_admin:${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}@db:5432/paytm_bi
+      BOOTSTRAP_TENANT_NAME: ${BOOTSTRAP_TENANT_NAME:-Paytm}
+      BOOTSTRAP_TENANT_SLUG: ${BOOTSTRAP_TENANT_SLUG:-paytm}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?Set BOOTSTRAP_ADMIN_EMAIL in .env}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set BOOTSTRAP_ADMIN_PASSWORD in .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    image: paytm-user-intelligence:local
+    build: .
+    command: ["node", "src/api/server.js"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      NODE_OPTIONS: "--max-old-space-size=384"
+      DB_POOL_MAX: ${API_DB_POOL_MAX:-4}
+      PORT: 8080
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8081}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DATABASE_URL: postgres://paytm_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}@db:5432/paytm_bi
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Set APP_ENCRYPTION_KEY in .env}
+      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?Set IDENTITY_HMAC_KEY in .env}
+      APPSFLYER_TIMEZONE: ${APPSFLYER_TIMEZONE:-Asia/Kolkata}
+      APPSFLYER_REQUEST_TIMEOUT_MS: ${APPSFLYER_REQUEST_TIMEOUT_MS:-300000}
+      APPSFLYER_SYNC_JOB_TIMEOUT_MS: ${APPSFLYER_SYNC_JOB_TIMEOUT_MS:-1200000}
+      APPSFLYER_BATCH_SIZE: ${APPSFLYER_BATCH_SIZE:-300}
+      APPSFLYER_REPORT_CONCURRENCY: ${APPSFLYER_REPORT_CONCURRENCY:-1}
+      APPSFLYER_MAX_ROWS: ${APPSFLYER_MAX_ROWS:-250000}
+      PAYTM_CAMPAIGN_NAME: ${PAYTM_CAMPAIGN_NAME:-parivestra_gold}
+    mem_limit: ${API_MEMORY_LIMIT:-512m}
+    cpus: ${API_CPUS:-0.75}
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8081}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    image: paytm-user-intelligence:local
+    build: .
+    command: ["node", "src/worker/worker.js"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      NODE_OPTIONS: "--max-old-space-size=384"
+      DB_POOL_MAX: ${WORKER_APP_DB_POOL_MAX:-2}
+      WORKER_DB_POOL_MAX: ${WORKER_DB_POOL_MAX:-2}
+      DATABASE_URL: postgres://paytm_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}@db:5432/paytm_bi
+      WORKER_DATABASE_URL: postgres://paytm_worker:${POSTGRES_WORKER_PASSWORD:?Set POSTGRES_WORKER_PASSWORD in .env}@db:5432/paytm_bi
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Set APP_ENCRYPTION_KEY in .env}
+      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?Set IDENTITY_HMAC_KEY in .env}
+      APPSFLYER_TIMEZONE: ${APPSFLYER_TIMEZONE:-Asia/Kolkata}
+      APPSFLYER_MAX_ROWS: ${APPSFLYER_MAX_ROWS:-250000}
+      APPSFLYER_BATCH_SIZE: ${APPSFLYER_BATCH_SIZE:-300}
+      APPSFLYER_REPORT_CONCURRENCY: ${APPSFLYER_REPORT_CONCURRENCY:-1}
+      APPSFLYER_REQUEST_TIMEOUT_MS: ${APPSFLYER_REQUEST_TIMEOUT_MS:-300000}
+      APPSFLYER_SYNC_JOB_TIMEOUT_MS: ${APPSFLYER_SYNC_JOB_TIMEOUT_MS:-1200000}
+      PAYTM_CAMPAIGN_NAME: ${PAYTM_CAMPAIGN_NAME:-parivestra_gold}
+    mem_limit: ${WORKER_MEMORY_LIMIT:-512m}
+    cpus: ${WORKER_CPUS:-0.5}
+    pids_limit: 128
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  paytm_pgdata:

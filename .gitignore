@@ -1,0 +1,26 @@
+﻿.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+.DS_Store
+*.log
+*.csv
+*.zip
+
+# Local credentials and deployment backups
+.vercel/
+.vercel-output/
+.vercel-overlay-backup-*/
+*.dump
+*.backup
+*.bak
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.db
+# Old nested project copy
+/phonepe-fullstack/
+# Local credentials and deployment artifacts
+/csv-parse --all

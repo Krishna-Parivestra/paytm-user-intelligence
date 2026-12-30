@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#E8F8FE">
+<title>Paytm | Acquisition, trust &amp; user intelligence</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body data-app-theme="paytm">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="brand"><span class="mark" aria-hidden="true">P</span><div class="brand-text"><strong>Paytm Intelligence</strong></div></div>
+  <div class="context">
+    <span class="status" id="connectionStatus"><i class="dot"></i> Paytm · not connected</span>
+    <select class="control" id="tenantSelect" aria-label="Client workspace"></select>
+    <select class="control" id="appSelect" aria-label="Application"><option value="">No app connected</option></select>
+  </div>
+  <div class="top-actions">
+    <button class="btn icon-btn sidebar-toggle" id="sidebarToggleBtn" type="button" aria-label="Show navigation" aria-controls="dashboardSidebar" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="btn primary" id="syncBtn" type="button">Sync selected dates</button>
+    <details class="menu" id="topMenu">
+      <summary class="btn icon-btn" aria-label="More actions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>
+      <div class="menu-panel">
+        <button class="menu-item" id="connectBtn" type="button">Connect AppsFlyer</button>
+        <button class="menu-item" id="schemaBtn" type="button">Schema &amp; event mapping</button>
+        <button class="menu-item" id="exportBtn" type="button">Export filtered data</button>
+        <button class="menu-item" id="fullSyncBtn" type="button">Full sync · selected dates</button>
+        <hr class="menu-sep">
+        <button class="menu-item" id="logoutBtn" type="button">Sign out</button>
+      </div>
+    </details>
+  </div>
+</header>
+
+<button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Close navigation" hidden></button>
+
+<div class="app">
+  <nav class="sidebar" id="dashboardSidebar" aria-label="Dashboard sections" aria-hidden="true" inert>
+    <div class="pipeline">
+      <button class="nav-btn active" data-page="acquisition" type="button"><span class="step">1</span><span class="nav-text"><b>Acquisition</b></span></button>
+      <button class="nav-btn" data-page="fraud" type="button"><span class="step">2</span><span class="nav-text"><b><span class="full">Fraud &amp; trust</span><span class="short">Fraud</span></b></span></button>
+      <button class="nav-btn" data-page="retention" type="button"><span class="step">3</span><span class="nav-text"><b>Retention</b></span></button>
+    </div>
+    <div class="rail-sep"></div>
+    <button class="nav-btn" data-page="workspace" type="button"><span class="step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="nav-text"><b><span class="full">Data &amp; settings</span><span class="short">Data</span></b></span></button>
+  </nav>
+
+  <main class="main" id="main">
+    <div class="overview">
+      <div class="demo-banner" role="status"><strong>No data imported · Connect Paytm AppsFlyer to load live reports.</strong></div>
+      <div class="event-chip"><span class="lbl">Payable events</span><span data-payable-event-summary>Three independent payable milestones · Day 1 / Day 30 / Day 60</span></div>
+      <div class="payable-events-list" id="payableEventsList" aria-label="Configured payable events"></div>
+      <div class="window-meta">Reporting window: <b id="snapshotPeriod">Awaiting first sync</b></div>
+    </div>
+
+    <details class="filters" id="filtersPanel">
+      <summary><span class="sum-title">Filters</span><span class="none-pill" id="activeDateRange">Loading dates…</span><span class="sum-hint">Applies across views</span></summary>
+      <div class="filters-body">
+        <div class="filter f-date"><label for="dateFilter">Date range</label><select id="dateFilter"><option value="all">All available · 90 days</option><option value="last7">Last 7 days</option><option value="last30">Last 30 days</option><option value="last90">Last 90 days</option><option value="monthToDate">Month to date</option><option value="custom">Custom dates</option></select></div>
+        <div class="filter f-date"><label for="fromDateFilter">From</label><input id="fromDateFilter" type="date" autocomplete="off"></div>
+        <div class="filter f-date"><label for="toDateFilter">To</label><input id="toDateFilter" type="date" autocomplete="off"></div>
+        <div class="filter f-seg"><label for="sourceFilter">Media source</label><select id="sourceFilter"><option value="all">All sources</option></select></div>
+        <div class="filter f-seg"><label for="oemFilter">OEM / brand</label><select id="oemFilter"><option value="all">All OEMs</option></select></div>
+        <div class="filter f-seg"><label for="stateFilter">State / market</label><select id="stateFilter"><option value="all">All states</option></select></div>
+        <div class="filter f-seg"><label for="platformFilter">Platform</label><select id="platformFilter"><option value="all">All platforms</option><option value="Android">Android</option><option value="iOS">iOS</option></select></div>
+        <div class="filter f-search"><label for="searchInput">Search</label><div class="search-wrap"><select id="searchField" aria-label="Search field" hidden><option value="all">All fields</option></select><input id="searchInput" type="search" placeholder="Source, campaign, device or state"></div></div>
+        <div class="filter-actions"><span class="schema-note">Sync uses the selected From / To dates.</span><button class="btn" id="resetBtn" type="button">Reset</button><button class="btn primary" id="applyBtn" type="button">Apply filters</button></div>
+      </div>
+    </details>
+
+    <div class="section-row global-conversion-heading"><h2>Selected-period conversion</h2><span class="hint" id="globalCtiNote">Click-to-install rate uses matched media-source dates.</span></div>
+    <div class="kpis global-cti-kpis" id="globalCtiKpis" aria-live="polite"></div>
+
+    <!-- 1 · ACQUISITION -->
+    <section class="page active" id="page-acquisition">
+      <header class="page-head">
+        <div><h1>Acquisition</h1></div>
+        <span class="tag green">Raw report counts</span>
+      </header>
+      <div class="kpis" id="acqKpis"></div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><div><h3>Report totals</h3></div><span class="tag purple">AppsFlyer</span></div><div class="funnel" id="funnel"></div><div class="insight" id="funnelInsight"></div></div>
+        <div class="card daily-performance-card">
+          <div class="card-head"><div><h3>Daily media-source performance</h3></div><span class="tag green">AppsFlyer · Date × Source</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Media source</th><th>Clicks</th><th>Total attributions</th><th>Installs</th><th>Milestone occurrences (combined)</th><th>Click-to-install rate</th></tr></thead><tbody id="dailyPerformanceTable"><tr><td colspan="7" class="empty-cell">Waiting for date-wise AppsFlyer data.</td></tr></tbody></table></div>
+          <p class="footnote" id="dailyPerformanceNote">The Events column is the combined occurrence count for all configured milestones; see the separate milestone tables below. Click-to-install rate = install rows ÷ clicks × 100.</p>
+        </div>
+      </div>
+      <div class="section-row"><h2>All milestone occurrences · combined</h2><span class="hint">Reference total only · AppsFlyer Event Time</span></div>
+      <div class="card"><div id="acqTrend" class="barlist"></div></div>
+
+      <div class="section-row"><h2>Payable event performance · separate milestones</h2><span class="hint" id="payableEventRangeLabel">Awaiting selected reporting window · Campaign: parivestra_gold</span></div>
+      <div class="kpis event-milestone-kpis" id="payableEventSummaryCards"><div class="card empty">Connect AppsFlyer to load separate Day 1, Day 30 and Day 60 results.</div></div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><div><h3>Daily volume by milestone</h3><p>Event Time · each AppsFlyer row counts once within its report.</p></div><span class="tag blue">Day 1 / 30 / 60</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Milestone</th><th>AppsFlyer rows</th></tr></thead><tbody id="payableEventDailyTable"><tr><td colspan="3" class="empty-cell">Waiting for payable-event data.</td></tr></tbody></table></div></div>
+        <div class="card"><div class="card-head"><div><h3>Media source &amp; publisher by milestone</h3><p>See which partners generate each payable event.</p></div><span class="tag blue">Source · publisher</span></div><div class="table-wrap"><table><thead><tr><th>Milestone</th><th>Media source</th><th>Publisher</th><th>AppsFlyer rows</th></tr></thead><tbody id="payableEventSourceTable"><tr><td colspan="4" class="empty-cell">Waiting for payable-event data.</td></tr></tbody></table></div></div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><div><h3>Geography by milestone</h3><p>State and city distribution for each event.</p></div><span class="tag blue">State · city</span></div><div class="table-wrap"><table><thead><tr><th>Milestone</th><th>State</th><th>City</th><th>AppsFlyer rows</th></tr></thead><tbody id="payableEventGeoTable"><tr><td colspan="4" class="empty-cell">Waiting for payable-event data.</td></tr></tbody></table></div></div>
+        <div class="card"><div class="card-head"><div><h3>Device profile by milestone</h3><p>OEM, device and operating-system distribution.</p></div><span class="tag blue">OEM · device · OS</span></div><div class="table-wrap"><table><thead><tr><th>Milestone</th><th>OEM</th><th>Device model</th><th>Platform / OS</th><th>AppsFlyer rows</th></tr></thead><tbody id="payableEventDeviceTable"><tr><td colspan="5" class="empty-cell">Waiting for payable-event data.</td></tr></tbody></table></div></div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><div><h3>Event revenue by currency</h3><p>Shown only when AppsFlyer supplies event revenue.</p></div></div><div class="table-wrap"><table><thead><tr><th>Milestone</th><th>Currency</th><th>Rows with revenue</th><th>Event revenue</th></tr></thead><tbody id="payableEventRevenueTable"><tr><td colspan="4" class="empty-cell">No event revenue data loaded.</td></tr></tbody></table></div></div>
+        <div class="card"><div class="card-head"><div><h3>Protect360 exposure by milestone</h3><p>Blocked and post-attribution event reports remain separate.</p></div><span class="tag red">Fraud reports</span></div><div class="table-wrap"><table><thead><tr><th>Milestone</th><th>Protect360 report</th><th>Media source</th><th>Records</th></tr></thead><tbody id="payableEventFraudTable"><tr><td colspan="4" class="empty-cell">Waiting for Protect360 event reports.</td></tr></tbody></table></div></div>
+      </div>
+      <div class="card"><div class="card-head"><div><h3>AppsFlyer report-family coverage by milestone</h3><p>Rows returned by the standard In-App Events and enabled Retargeting reports. Identical rows are counted separately.</p></div></div><div class="table-wrap"><table><thead><tr><th>Milestone</th><th>Report family</th><th>Raw report rows</th></tr></thead><tbody id="payableEventReportTable"><tr><td colspan="3" class="empty-cell">Waiting for report sync.</td></tr></tbody></table></div><p class="footnote" id="payableEventAnalyticsNote">Each matching AppsFlyer report row is counted as returned. No AppsFlyer ID matching, user deduplication or cross-report deduplication is applied.</p></div>
+
+      <div class="section-row"><h2>Level 1 · Attribution intelligence</h2><span class="hint">Source · geography · device · trust · CTIT</span></div>
+      <div class="kpis" id="levelOneKpis"></div>
+      <div class="grid g2">
+        <div class="card">
+          <div class="card-head"><div><h3>Media-source split</h3></div><span class="tag purple">Last click</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Media source</th><th>Clicks</th><th>Installs · Install Time</th><th>Click-to-install rate</th><th>Milestone events · combined</th><th>Unique payable users</th></tr></thead><tbody id="levelOneSourceTable"></tbody></table></div><p class="footnote" id="levelOneSourceNote">Click-to-install rate = matched installs ÷ clicks × 100. Installs use Install Time; payable events use Event Time.</p>
+        </div>
+        <div class="card india-card">
+          <div class="card-head"><div><h3>India · milestone events by state</h3></div><span class="tag purple">Event volume</span></div>
+          <div class="india-map-layout">
+            <div class="india-map-visual">
+              <div id="indiaStateMap" class="india-map-svg" aria-label="Interactive India state map shaded by payable event volume"><div class="map-loading">Loading India state boundaries…</div></div>
+              <div class="map-credit">Boundaries: <a href="https://huggingface.co/datasets/ixrbhii/indian-shapefiles" target="_blank" rel="noopener noreferrer">Indian shapefiles · MIT</a></div>
+            </div>
+            <div class="map-state-list">
+              <div class="map-list-title">Combined milestone event volume · click a state to filter</div>
+              <div class="table-wrap"><table><thead><tr><th>State</th><th>Events</th><th>Share</th></tr></thead><tbody id="levelOneGeoTable"></tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h3>OEM and device split</h3></div><span class="tag blue">OEM · Model · OS</span></div>
+        <div class="table-wrap"><table><thead><tr><th>OEM</th><th>Device model</th><th>Platform</th><th>OS version</th><th>Device price band</th><th>Installs</th><th>Milestone occurrences · combined</th></tr></thead><tbody id="levelOneDeviceTable"></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h3>Protect360 rejections</h3></div><span class="tag red">Fraud reports</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Protect360 report</th><th>Records</th><th>Unique identities</th><th>Availability</th></tr></thead><tbody id="levelOneFraudTable"></tbody></table></div>
+      </div>
+      <details class="card ctit-details" id="ctitDetails">
+        <summary><span>Show click-to-install details</span><span class="hint">Clicks · installs · conversion rate</span></summary>
+        <div class="card cti-source-card">
+          <div class="card-head"><div><h3>Click-to-install by media source</h3></div><span class="tag purple">Installs ÷ clicks</span></div>
+          <div class="table-wrap"><table><thead><tr><th>Media source</th><th>Clicks</th><th>Installs · selected period</th><th>CTI rate</th><th>Matched date coverage</th><th>Payable events</th></tr></thead><tbody id="ctiSourceSummary"><tr><td colspan="6" class="empty-cell">Waiting for click and install data.</td></tr></tbody></table></div><p class="footnote" id="ctiSourceNote">CTI rate = installs ÷ clicks × 100, using matched dates.</p>
+        </div>
+        <details class="ctit-duration-details">
+          <summary>View CTIT duration diagnostics <span class="hint">Average · median · P90 · review flags</span></summary>
+        <div class="grid g2 ctit-detail-grid">
+          <div class="card ctit-review-card">
+            <div class="card-head"><div><h3>CTIT review summary</h3></div><span class="tag amber">Click-to-install time</span></div>
+            <div class="split-stats" id="levelOneCtitStats"></div>
+            <p class="footnote" id="levelOneCtitNote">Under 10s flagged · over 24h held for review.</p>
+          </div>
+          <div class="card ctit-source-card">
+            <div class="card-head"><div><h3>CTIT duration by media source</h3></div><span class="tag amber">Install attribution</span></div>
+            <div class="ctit-source-chart" id="ctitSourceBars"></div>
+            <div class="table-wrap ctit-source-table-wrap">
+              <table>
+                <thead><tr><th>Media source</th><th>Installs</th><th>CTIT coverage</th><th>Average CTIT</th><th>Median CTIT</th><th>P90 CTIT</th><th>Under 10s</th><th>Over 24h</th><th>Missing</th></tr></thead>
+                <tbody id="ctitSourceTable"><tr><td colspan="9" class="empty-cell">Waiting for AppsFlyer install data.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        </details>
+      </details>
+    </section>
+
+    <!-- 2 · FRAUD & TRUST -->
+    <section class="page" id="page-fraud">
+      <header class="page-head">
+        <div><h1>Fraud &amp; trust</h1></div>
+        <span class="tag red">All milestones · combined</span>
+      </header>
+      <div class="kpis" id="fraudKpis"></div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><div><h3>Payable-event risk by media source</h3><p>Sources with the most blocked and post-attribution payable-event records.</p></div><span class="tag red">Event risk</span></div><div class="barlist" id="sourceFraudBars"></div><div class="insight" id="sourceFraudInsight"></div></div>
+        <div class="card"><div class="card-head"><div><h3>Media-source event exposure</h3><p>Protect360 event reports filtered to all configured payable milestones; separate per-milestone exposure is shown in Acquisition.</p></div><span class="tag amber">Source risk</span></div><div class="table-wrap"><table><thead><tr><th>Media source</th><th>Blocked payable events</th><th>Post-attribution payable events</th><th>Attributed payable events</th><th>Post-attribution event rate</th></tr></thead><tbody id="sourceFraudTable"></tbody></table></div></div>
+      </div>
+      <div class="section-row"><h2>High-risk cohort investigation</h2><span class="hint">Known devices · media source · state</span></div>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Device model</th><th>Media source</th><th>State</th><th>Attributed payable events</th><th>Blocked payable events</th><th>Post-attribution payable events</th><th>Post-attribution event rate</th><th>Review status</th></tr></thead><tbody id="riskCohorts"></tbody></table></div><div class="insight" id="fraudInference"></div></div>
+      <div class="section-row"><h2>Payable event trust &amp; backend validation</h2><span class="hint">Assess the payable population without treating every payable event as fraud-cleared</span></div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><div><h3>Payable events quality check</h3><p>Linkage between payable event records and backend validation outcomes.</p></div></div><div class="split-stats" id="eventTrustStats"></div><div class="insight">In production, join by an approved transaction identifier or pseudonymous identity mapping. Do not join by media source or device alone.</div></div>
+        <div class="card"><div class="card-head"><div><h3>Risk investigation priorities</h3><p>A review queue, not automated publisher blacklisting.</p></div></div><div id="riskActions"></div></div>
+      </div>
+    </section>
+
+    <!-- 3 · RETENTION -->
+    <section class="page" id="page-retention">
+      <header class="page-head">
+        <div><h1 id="retentionHeading">Retention &amp; longevity</h1></div>
+        <span class="tag amber" id="retentionStatus">Backend data required</span>
+      </header>
+      <div class="callout" id="retentionNotice">Application transaction data has not been imported.</div>
+      <section id="paytmMilestoneRetention" hidden>
+        <div class="callout paytm-retention-intro">Gold SIP cohorts start from the Day 1 event. Day 30 and Day 60 rates include only cohorts old enough to have reached each milestone.</div>
+        <div class="milestone-event-list" id="milestoneEventDefinitions"></div>
+        <div class="kpis" id="paytmRetentionKpis"></div>
+        <div class="section-row"><h2>Gold SIP retention by media source</h2><span class="hint">Distinct users · Day 1 cohort</span></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Media source / publisher</th><th>Day 1 users</th><th>Day 30 retained / mature</th><th>Day 30 rate</th><th>Day 60 retained / mature</th><th>Day 60 rate</th></tr></thead><tbody id="paytmRetentionSourceTable"><tr><td colspan="6" class="empty-cell">Waiting for Paytm milestone data.</td></tr></tbody></table></div></div>
+        <div class="section-row"><h2>Retention by Day 1 cohort month</h2><span class="hint">Cohort month follows the Day 1 event time</span></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Cohort month</th><th>Day 1 users</th><th>Day 30 retained / mature</th><th>Day 30 rate</th><th>Day 60 retained / mature</th><th>Day 60 rate</th></tr></thead><tbody id="paytmRetentionMonthTable"><tr><td colspan="6" class="empty-cell">No cohorts in the selected period.</td></tr></tbody></table></div></div>
+        <p class="footnote" id="paytmRetentionMethod">Retention is event-based, not backend transaction validation. Unique Day 1 users form the cohort; repeat milestone events are not counted as additional retained users. Only matured cohorts enter each denominator.</p>
+      </section>
+      <div id="transactionRetentionView">
+      <details class="backend-import" id="backendImportPanel">
+        <summary>Import Paytm transactions</summary>
+        <div class="backend-import-body">
+          <p class="schema-note">JSON batch · transaction ID, user key, time, status and first-payment flag.</p>
+          <textarea id="backendRowsInput" class="form-input" rows="5" spellcheck="false" placeholder='[{"transaction_id":"txn_001","user_key":"pseudonymous_user_001","appsflyer_id":"af_id_if_available","event_time":"2026-12-13T10:15:00Z","status":"SUCCESS","amount":120,"currency":"INR","is_first_ever":true}]'></textarea>
+          <div class="modal-foot"><span class="schema-note" id="backendImportMessage">Up to 5,000 rows per batch. Identifiers are HMAC-pseudonymised on import.</span><button type="button" class="btn primary" id="importBackendBtn">Import transactions</button></div>
+        </div>
+      </details>
+      <div class="kpis" id="retentionKpis"></div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><div><h3>30-day repeat rate by source</h3></div><span class="tag purple">First 30 days</span></div><div id="survivalChart"></div></div>
+        <div class="card"><div class="card-head"><div><h3>Repeat activity by source</h3></div></div><div class="table-wrap"><table><thead><tr><th>Source / publisher</th><th>Matured users</th><th>Returned users</th><th>30-day repeat retention</th><th>Repeat tx / user</th></tr></thead><tbody id="longevityTable"></tbody></table></div><div class="insight" id="longevityInsight"></div></div>
+      </div>
+      <div class="section-row"><h2>Customer value</h2></div>
+      <div class="grid g3" id="retentionDrivers"></div>
+      <div class="section-row"><h2>Retention checkpoints</h2><span class="hint">D30 · D90 · D180</span></div>
+      <div class="card"><div id="retentionHeat"></div></div>
+      </div>
+    </section>
+
+    <!-- DATA & SETTINGS -->
+    <section class="page" id="page-workspace">
+      <header class="page-head">
+        <div><h1>Data &amp; settings</h1></div>
+        <span class="tag blue">Tenant-scoped</span>
+      </header>
+      <div class="subnav" role="tablist" aria-label="Data and settings sections">
+        <button type="button" role="tab" data-sub="quality" aria-selected="true">Data quality</button>
+        <button type="button" role="tab" data-sub="records" aria-selected="false">Records</button>
+        <button type="button" role="tab" data-sub="settings" aria-selected="false">Settings</button>
+      </div>
+
+      <div class="sub-panel" id="sub-quality" role="tabpanel">
+        <div class="kpis" id="qualityKpis"></div>
+        <div class="section-row"><h2>Source and publisher quality</h2><span class="hint">Attributed payable events reconciled to backend transaction truth</span></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Source</th><th>Publisher</th><th>Milestone occurrences · combined</th><th>CTIT-adjusted</th><th>AF FTU</th><th>Validated QAU</th><th>New / reactivated / existing</th><th>D30 repeat</th><th>Avg tx / user (30d)</th><th>30d TPV</th><th>30d ATV</th><th>Cost / QAU</th></tr></thead><tbody id="sourceQualityTable"></tbody></table></div></div>
+        <div class="section-row"><h2>Geo validation: AppsFlyer vs backend</h2><span class="hint">Only comparable, populated fields are included in each rate</span></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Source</th><th>Publisher</th><th>State match</th><th>State checkable</th><th>State rate</th><th>District match</th><th>District checkable</th><th>District rate</th><th>City match</th><th>City checkable</th><th>City rate</th><th>Combined rate</th></tr></thead><tbody id="geoValidationTable"></tbody></table></div></div>
+        <div class="section-row"><h2>Acquisition by geo and device</h2><span class="hint">Install cohort dimensions and CTIT review flags</span></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Source</th><th>State</th><th>District</th><th>City</th><th>City tier</th><th>OEM</th><th>Device model</th><th>Price band</th><th>Installs</th><th>CTIT flags</th><th>CTIT missing</th><th>P360 blocked</th><th>Post-attribution</th><th>Total P360 excluded</th><th>Billable installs*</th></tr></thead><tbody id="installDimensionTable"></tbody></table></div></div>
+        <div class="section-row"><h2>Geo and device retention</h2><span class="hint">Only matured first-payment cohorts are used for D30 repeat retention</span></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Source</th><th>State</th><th>City tier</th><th>OEM</th><th>Device</th><th>Platform / OS</th><th>Quality users</th><th>Matured users</th><th>D30 retained</th><th>D30 repeat rate</th><th>Repeat frequency</th><th>Cross-product users</th></tr></thead><tbody id="segmentQualityTable"></tbody></table></div></div>
+        <div class="grid g2" style="margin-top:14px">
+          <div class="card"><div class="card-head"><div><h3>Merchant vs P2P / transaction category</h3><p>First 30 days after the first valid payment; unclassified activity remains visible.</p></div></div><div class="table-wrap"><table><thead><tr><th>Source</th><th>Publisher</th><th>Category</th><th>Product</th><th>Transactions</th><th>Users</th><th>Txn share</th><th>TPV (INR)</th></tr></thead><tbody id="transactionMixTable"></tbody></table></div></div>
+          <div class="card"><div class="card-head"><div><h3>Fraud blacklist feedback</h3><p>Tenant-wide hashed identities. Cleared records are kept for audit and are not active exclusions.</p></div></div><div id="blacklistSummary" class="split-stats"></div></div>
+        </div>
+      </div>
+
+      <div class="sub-panel" id="sub-records" role="tabpanel" hidden>
+        <div class="section-row"><h2>Event explorer</h2><span class="hint">Grouped event history. Raw records remain available for drill-down and export.</span></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Date</th><th>Event name</th><th>Report</th><th>Media source</th><th>Occurrences</th><th>Unique AF IDs</th><th>Event revenue</th><th>Currency</th></tr></thead><tbody id="eventExplorerTable"></tbody></table></div></div>
+        <div class="section-row"><h2>Raw report records</h2><span class="hint">Row-level report metadata. Identifiers are HMAC-pseudonymised.</span></div>
+        <div class="card">
+          <div class="grid g2" style="margin-bottom:12px">
+            <div><label class="form-label" for="rawRecordTypeInput">Report family</label><select class="form-input" id="rawRecordTypeInput"><option value="">All report families</option><option value="installs">Installs</option><option value="organic_installs">Organic installs</option><option value="in_app_events">In-app events</option><option value="organic_in_app_events">Organic in-app events</option><option value="retargeting_installs">Retargeting installs</option><option value="retargeting_events">Retargeting events</option><option value="p360_blocked_installs">P360 blocked installs</option><option value="p360_post_attribution_installs">P360 post-attribution installs</option><option value="p360_blocked_events">P360 blocked events</option><option value="p360_post_attribution_events">P360 post-attribution events</option></select></div>
+            <div><label class="form-label" for="rawRecordSearchInput">Search records</label><input class="form-input" id="rawRecordSearchInput" maxlength="120" placeholder="Event, source, campaign, publisher, device, geography…"></div>
+          </div>
+          <div class="modal-foot" style="margin:0 0 12px;justify-content:flex-start"><button type="button" class="btn" id="rawRecordSearchBtn">Search records</button><button type="button" class="btn primary" id="rawRecordExportBtn">Export CSV (up to 50,000 rows)</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Occurred / detected</th><th>Report</th><th>Event</th><th>Source</th><th>Campaign</th><th>Publisher</th><th>Pseudonymous ref</th><th>Device</th><th>Platform</th><th>State</th><th>CTIT (s)</th><th>Rejected reason</th><th>Valid contributor</th></tr></thead><tbody id="rawRecordTable"></tbody></table></div>
+          <div class="modal-foot"><span class="schema-note" id="rawRecordPageLabel">Page 1</span><div style="display:flex;gap:8px"><button type="button" class="btn" id="rawRecordPrevBtn">Previous</button><button type="button" class="btn" id="rawRecordNextBtn">Next</button></div></div>
+
+        </div>
+      </div>
+
+      <div class="sub-panel" id="sub-settings" role="tabpanel" hidden>
+        <div class="section-row"><h2>Event capture and quality policy</h2><span class="hint">Tenant owner controls</span></div>
+        <div class="grid g2">
+          <div class="card">
+            <div class="card-head"><div><h3>Gold SIP event sync</h3><p>Sync selected dates fetches only standard In-App Events and Retargeting Events for the active payable event names and selected From / To range.</p></div></div>
+            <p class="schema-note" style="margin-top:0">Gold SIP milestone counts use the raw rows returned by these two AppsFlyer event reports. No AppsFlyer ID matching, identity deduplication or cross-report deduplication is applied. Use Full workspace sync from the top-right menu to refresh install, partner and Protect360 feeds.</p>
+            <div class="filter" style="margin-top:14px"><label for="ctitPolicyInput">CTIT treatment</label><select id="ctitPolicyInput"><option value="flag_only">Flag for investigation (default)</option><option value="exclude_flagged">Exclude flagged installs from quality / billable counts</option></select></div>
+            <p class="schema-note">Current CTIT rule: under 10 seconds or over 24 hours is flagged. The flat-tail analysis beyond 24 hours is not implemented yet. Missing CTIT is shown separately. Exclusion stays off by default until Paytm confirms the flat-tail definition and billing policy.</p>
+            <div class="modal-foot"><span class="schema-note" id="appPolicyMessage"></span><button type="button" class="btn primary" id="saveAppPolicyBtn">Save app policy</button></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Payable event catalogue</h3><p>Keep exact AppsFlyer event names. Every active payable event in this application is included when you manually sync selected dates.</p></div></div>
+            <textarea id="eventConfigInput" class="form-input" rows="9" spellcheck="false" placeholder='[{"eventName":"GOLD_first_time_SIP_(Appsflyer)_26MAY&#39;26","eventRole":"payable","isPayable":true,"retentionDay":1,"includeRetargeting":false,"isActive":true}]'></textarea>
+            <div class="modal-foot"><span class="schema-note" id="eventConfigMessage">All three milestones are active payable events with equal status. No primary payable event is designated. Retention milestones are Day 1, Day 30 and Day 60.</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="loadPaytmGoldPresetBtn">Load Paytm Gold SIP preset</button><button type="button" class="btn primary" id="saveEventConfigBtn">Save event catalogue</button></div></div>
+          </div>
+        </div>
+        <div class="section-row"><h2>Marketing spend import</h2><span class="hint">Needed for CPI, cost per payable event and cost per quality user</span></div>
+        <div class="card"><p class="schema-note" style="margin-top:0">Paste source-level spend rows as JSON: date, media source, campaign, publisher, amount and currency. This stores spend records, not ad-platform credentials.</p><textarea id="spendRowsInput" class="form-input" rows="5" spellcheck="false" placeholder='[{"spend_date":"2026-12-14","media_source":"googleadwords_int","campaign":"campaign_id","publisher_id":"publisher_key","amount":12500,"currency":"INR","source_system":"Google Ads"}]'></textarea><div class="modal-foot"><span class="schema-note" id="spendImportMessage">Maximum 5,000 rows per batch. Use one currency per row.</span><button type="button" class="btn primary" id="importSpendBtn">Import spend rows</button></div></div>
+        <div class="section-row"><h2>AI data governance</h2><span class="hint">Off by default. No cross-tenant training.</span></div>
+        <div class="grid g2">
+          <div class="card"><div class="card-head"><div><h3>Tenant AI learning mode</h3><p>Only aggregated features are stored for AI learning snapshots. Raw user identifiers and credentials are excluded.</p></div><span class="tag amber" id="aiModeBadge">Disabled</span></div><label class="form-label" for="aiModeInput">AI mode</label><select class="form-input" id="aiModeInput"><option value="disabled">Disabled</option><option value="private_retrieval">Private tenant retrieval</option><option value="tenant_training">Tenant-authorised training dataset</option></select><div class="schema-note">These settings govern future AI use only. No LLM provider, retrieval service, embedding store or model-training job is connected in this build. Tenant training only marks aggregate snapshots as eligible for a separately approved workflow. Shared benchmarking stays off.</div><div class="modal-foot"><span id="aiPolicyMessage" class="schema-note"></span><button type="button" class="btn" id="saveAiPolicyBtn">Save AI policy</button></div></div>
+          <div class="card"><div class="card-head"><div><h3>Aggregate learning snapshots</h3><p>Builds source / publisher-level KPI features for the selected 30-day window. No row-level user records are written.</p></div></div><button type="button" class="btn primary" id="buildAiSnapshotsBtn" disabled>Build 30-day snapshots</button><div class="schema-note" id="aiSnapshotMessage" style="margin-top:12px">Enable Tenant-authorised training to build snapshots. Nothing is created in Disabled or Private retrieval mode.</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="schema-modal" id="schemaModal" role="dialog" aria-modal="true" aria-labelledby="schemaTitle">
+  <div class="modal-card">
+    <div class="modal-top"><div><h2 id="schemaTitle">Application schema &amp; event mapping</h2><div class="schema-note">Proposed field contract for the sample. Confirm availability against the exact AppsFlyer report and backend export before production mapping.</div></div><button class="btn" id="closeSchema" type="button">Close</button></div>
+    <div class="event-chip" style="margin-bottom:14px"><span class="lbl">Payable events</span><span data-payable-event-summary>Three independent milestones · Day 1 / Day 30 / Day 60</span></div>
+    <div class="table-wrap"><table class="schema-table"><thead><tr><th>Canonical field</th><th>Expected source</th><th>Example / mapping</th><th>Role</th><th>Status</th></tr></thead><tbody id="schemaRows"></tbody></table></div>
+    <div class="modal-foot"><div class="schema-note">The schema matcher should validate field presence, types, null rates and event-name exactness. Unknown columns are kept in raw storage, not silently discarded.</div><button class="btn primary" id="downloadSchema" type="button">Download schema CSV</button></div>
+  </div>
+</div>
+
+<div class="schema-modal" id="integrationModal" role="dialog" aria-modal="true" aria-labelledby="integrationTitle">
+  <div class="modal-card narrow">
+    <div class="modal-top"><div><h2 id="integrationTitle">Connect AppsFlyer</h2><div class="schema-note">The token goes straight to the backend over HTTPS and is encrypted before storage. It is never returned to the browser after saving.</div></div><button class="btn" id="closeIntegration" type="button">Close</button></div>
+    <form id="integrationForm" class="integration-form">
+      <div class="grid g2">
+        <div><label class="form-label" for="appNameInput">Application name</label><input class="form-input" id="appNameInput" required maxlength="120" value="Paytm" readonly></div>
+        <div><label class="form-label" for="appIdInput">AppsFlyer app ID</label><input class="form-input" id="appIdInput" required maxlength="255" placeholder="Your AppsFlyer app ID"></div>
+        <div><label class="form-label" for="timezoneInput">App timezone</label><input class="form-input" id="timezoneInput" required value="Asia/Kolkata"></div>
+        <div><label class="form-label" for="apiTokenInput">AppsFlyer Pull API token</label><input class="form-input" id="apiTokenInput" type="password" autocomplete="new-password" required placeholder="Paste token; never share it in chat"></div>
+      </div>
+      <label class="checkbox-line"><input type="checkbox" id="retargetingInput" checked> Include retargeting events in a separate ingestion stream</label>
+      <div class="event-chip"><span class="lbl">Payable events</span><span>All configured active milestones are ingested independently.</span></div>
+      <div class="modal-foot"><span class="schema-note" id="integrationMessage">Save the integration, test access, then manually sync the dates selected in the dashboard.</span><div style="display:flex;gap:8px"><button type="button" class="btn" id="testIntegrationBtn">Test connection</button><button type="submit" class="btn primary">Save securely</button></div></div>
+    </form>
+    <div class="divider"></div>
+    <div class="modal-foot"><div><h3>Historical Gold SIP event backfill</h3><div class="schema-note">Manually queues only the From / To dates currently selected in the dashboard. No rolling or automatic backfill is performed.</div></div><button type="button" class="btn" id="backfillBtn">Backfill selected dates</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/india-state-utils.js" defer></script><script src="/daily-performance-utils.js" defer></script><script src="/dashboard.js" defer></script><script src="/runtime.js" defer></script><script src="/ui.js" defer></script>
+</body>
+</html>

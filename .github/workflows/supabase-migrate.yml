@@ -1,0 +1,43 @@
+name: Supabase database migration
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      bootstrap_admin:
+        description: Create or reset the initial dashboard administrator
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: paytm-supabase-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_ENV: production
+      DATABASE_ADMIN_URL: ${{ secrets.SUPABASE_ADMIN_DATABASE_URL }}
+      BOOTSTRAP_TENANT_NAME: Paytm
+      BOOTSTRAP_TENANT_SLUG: paytm
+      BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+      BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+    steps:
+      - name: Check out application
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply database migrations
+        run: npm run migrate
+      - name: Bootstrap administrator (optional)
+        if: ${{ inputs.bootstrap_admin }}
+        run: npm run bootstrap

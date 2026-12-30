@@ -1,0 +1,11 @@
+# Optional Windows Subsystem for Linux 2 limits for Docker Desktop.
+# Copy/merge these settings into %UserProfile%\.wslconfig.
+# These limits apply globally to all WSL 2 distributions on this Windows account.
+[wsl2]
+memory=4GB
+processors=4
+swap=1GB
+
+# Gradually return cached Linux memory to Windows after workloads become idle.
+[experimental]
+autoMemoryReclaim=gradual

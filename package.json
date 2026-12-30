@@ -1,0 +1,32 @@
+{
+  "name": "paytm-user-intelligence-platform",
+  "version": "1.2.4",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Paytm User Intelligence and Business Intelligence platform.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "node --watch src/api/server.js",
+    "start": "node src/api/server.js",
+    "worker": "node src/worker/worker.js",
+    "migrate": "node scripts/migrate.js",
+    "bootstrap": "node scripts/bootstrap.js",
+    "check": "node --check src/utils/performance-metrics.js && node --check src/utils/date-only.js && node --check src/api/server.js && node --check src/utils/csv.js && node --check src/utils/paytm-campaign.js && node --check src/utils/event-name.js && node --check src/config.js && node --check src/config/paytm-gold-sip.js && node --check src/db/pool.js && node --check src/worker/worker.js && node --check src/services/ingestion.js && node --check scripts/migrate.js && node --check src/integrations/appsflyer.js && node --check src/services/analytics.js && node --check src/services/retention-milestones.js && node --check src/services/payable-event-analytics.js && node --check src/services/extended-analytics.js && node --check src/services/level-one.js && node --check src/auth/session.js && node --check src/security/crypto.js && node --check scripts/bootstrap.js && node --check scripts/tenant-add.js && node --check public/india-state-utils.js && node --check public/daily-performance-utils.js && node --check public/dashboard.js && node --check public/runtime.js && node --check public/ui.js && node --check public/login.js && node --check src/index.js && node --check src/services/github-sync-runner.js",
+    "test": "node --test tests/*.test.js",
+    "tenant:add": "node scripts/tenant-add.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "csv-parse": "7.0.2",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "morgan": "^1.10.1",
+    "pg": "^8.16.3",
+    "zod": "^4.1.12"
+  }
+}

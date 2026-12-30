@@ -1,0 +1,11 @@
+node_modules
+.env
+.git
+coverage
+*.zip
+docs
+tests
+*.md
+RELEASE_MANIFEST.txt
+.wslconfig.example
+setup-paytm.ps1

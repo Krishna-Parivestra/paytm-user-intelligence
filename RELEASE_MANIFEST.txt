@@ -1,0 +1,99 @@
+Paytm User Intelligence & Business Intelligence Platform
+Release: 1.2.4
+Source dashboard: supplied PhonePe User Intelligence Platform v0.2.16
+
+v1.2.4 changes:
+- Payable milestone cards and breakdowns use the selected Event Time range, validate response-range metadata, and discard stale requests.
+- Dashboard API responses use no-store headers to prevent stale date-filter results from browser or edge caches.
+- Added a persistent selected-period Click-to-Install Rate summary, Acquisition KPI and Level 1 source rates. The rate is weighted across matched source/date pairs and is withheld when dimensions make clicks and installs incomparable.
+- Migration 015 adds a partial index for successful sync-report lookups used to validate snapshot rows.
+
+- AppsFlyer ingestion is manual-only; removed the scheduled job creation path and cancel legacy automatic jobs during worker startup, even when older .env settings requested it.
+- Gold Events sync, full-workspace sync and backfill require the explicit dashboard From / To range; missing dates are rejected instead of silently using a rolling window.
+- Backfill queues only the selected date range and refuses to overlap an active sync.
+- Sync actions commit the current date controls before queuing, so the selected dashboard range and refreshed charts stay aligned.
+- Removed heavy one-minute dashboard auto-refresh; reports refresh on initial load, user filter/app/page actions, imports and completion of a manual sync.
+
+- Daily AppsFlyer In-App Events quota is identified explicitly. The sync worker no longer retries quota failures as event-filter errors and remembers a confirmed quota response for 24 hours per app/report family; independent report families can still be fetched and published if available.
+- Dashboard sync history shows the stored error message and clearly identifies a daily AppsFlyer quota condition.
+- Payable event snapshot date generation is bounded to the selected date range; source/geo/device breakdown payloads are capped to 250 rows each.
+- Level One builds install/event temporary populations once per request instead of repeating the heavy CTE across eight aggregate queries.
+- Migration 014 adds focused snapshot, install lookup and Protect360 lookup indexes; data is preserved.
+- Database-pool acquisition timeouts return a clearer API response with a request ID. Dashboard heavy analytics calls are sequenced, sync polling is reduced to five-second intervals, and job error details are surfaced in Sync history.
+
+- Conservative Compose memory/CPU limits for PostgreSQL, API and worker; Node heap limits and reduced connection pools.
+- PostgreSQL small-instance tuning and bounded WAL/log growth.
+- Serial AppsFlyer report concurrency by default and 300-row ingestion batches with a 250,000-row per-report cap; automatic refresh is disabled by default and opt-in scheduling is daily.
+- Snapshot table no longer duplicates full raw JSON; full source payload remains available in raw_records.
+- One-time filtered event population for the payable-event dashboard, with index-friendly event-time range predicates.
+- Migration 013 repairs snapshot-table grants and forced tenant RLS without deleting existing data.
+- One shared Docker image for all Node services and direct Node entrypoints.
+
+Release purpose: report the three Paytm Gold SIP milestones as raw AppsFlyer event-report row counts, with no identity or payload deduplication in those counters, and ensure sync operations are bounded.
+
+v1.1.8 changes:
+- Day 1, Day 30 and Day 60 cards count one row for every matching AppsFlyer standard In-App Events row and every enabled Retargeting In-App Events row.
+- No AppsFlyer ID, Customer User ID, transaction ID, or payload fingerprint is used to deduplicate milestone counts. Matching rows returned in both report families count once in each family, as requested.
+- New per-job snapshot storage preserves identical rows within a report response using row ordinals. A later successful refresh replaces the previous snapshot for the dates it refreshed so repeated syncs do not inflate totals.
+- Retains the `parivestra_gold` campaign filter and supports user-selected date windows up to 90 calendar days.
+- A single AppsFlyer request is capped at 5 minutes; a whole sync job is capped at 20 minutes. Timeout aborts active requests, marks the job failed with `SYNC_TIMEOUT`, and discards incomplete event snapshots.
+- Migration 012 creates the row-for-row event report snapshot table. Existing raw records, `.env`, credentials, user data and the Paytm database volume remain preserved.
+- Paytm remains on host port 8081. PhonePe (8080) and Google Pay (8082) remain separate and are not modified.
+
+Paytm User Intelligence & Business Intelligence Platform
+Release: 1.1.6
+Source dashboard: supplied PhonePe User Intelligence Platform v0.2.16
+
+Release purpose: keep the three equal-status Paytm Gold SIP milestones fully visible and robust to AppsFlyer event-name whitespace differences.
+
+Changes:
+- Day 1, Day 30 and Day 60 are all independent payable events with equal status; none is primary.
+- Existing Paytm installations are migrated to set every configured Paytm event to is_primary=false.
+- Legacy apps.payable_event_name is changed to the sentinel __MULTIPLE_PAYABLE_EVENTS__; the active event catalogue is authoritative.
+- The APPSFLYER_EVENT_NAME single-event environment fallback has been removed.
+
+Previously retained fixes:
+- Corrected the Payable Event Analytics revenue query ORDER BY expression. PostgreSQL SQLSTATE 42803 occurred because e.currency was referenced as a source column rather than sorting by the grouped currency expression. The API `/api/dashboard/payable-events` now orders by grouped output columns.
+- Explicitly cast the authenticated actor ID to UUID when writing `tenant_ai_policies.approved_by`, resolving PostgreSQL SQLSTATE 42804.
+- Preserved the three-event Paytm Gold SIP catalogue, separate event reporting, full dashboard UI, and `parivestra_gold` filter.
+
+Additional v1.1.4 changes:
+- Event-name matching collapses repeated whitespace when filtering incoming AppsFlyer rows and querying event analytics/retention, while preserving configured labels.
+- AppsFlyer Pull requests use both configured and whitespace-normalised event-name variants.
+- All configured payable milestones are returned in the event summary even when their count is zero. Cards show pre-dedup AppsFlyer source-row diagnostics.
+- Worker logs include rowsFetched, rowsAccepted, rowsFiltered and acceptedByEvent.
+
+Upgrade notes:
+- Migration 010 is required and runs automatically through the Compose `migrate` service before the API and worker start.
+- Preserve existing `.env` file and existing `paytm_pgdata` Docker volume.
+- Do not rerun initial setup or bootstrap.
+- Re-run historical AppsFlyer sync from the campaign start date to refetch Day 30/60 rows that strict spacing may have discarded.
+- Paytm host binding: 127.0.0.1:8081.
+- PhonePe port 8080 and its database remain separate and unchanged.
+- Archive excludes .env, secrets, tokens, Git history, node_modules, and live database data.
+
+
+Additional v1.1.5 changes:
+- Canonical Day 30/60 event identifiers now match the exact one-space strings in the supplied AppsFlyer raw CSV.
+- Migration 010 updates the Paytm event catalogue to the canonical identifiers without deleting raw event records and requeues incomplete Paytm sync jobs with a fresh bounded retry budget during the controlled worker restart.
+- Event report pulls no longer use the optional AppsFlyer event_name query filter; events are filtered locally by the verified names and parivestra_gold campaign.
+- Historical sync is required to backfill milestone rows previously omitted.
+
+
+Additional v1.1.7 changes:
+- Paytm raw event ingestion now mirrors the operator's working Google Apps Script API pattern: pass all payable event names through `event_name`, retry individually on a combined event-filter HTTP 400, and retain local campaign/event validation.
+- Connection testing now exercises the configured event catalogue instead of an unfiltered report.
+- The standard In-App Events and Retargeting endpoints remain distinct and report-level counts remain separately logged.
+- No database migration; existing Paytm data and credentials are retained.
+
+- Payable-event card totals now follow the Google Apps Script raw row count: standard In-App Events plus enabled Retargeting Events; no cross-report de-duplication and no organic-only in-app feed.
+- Migration 011 enables Retargeting for Paytm Gold SIP events.
+
+
+v1.1.9 changes:
+- Dedicated Gold SIP event sync for standard In-App Events and Retargeting Events only.
+- Separate full workspace sync remains available.
+- Accurate event snapshot row insert metrics.
+- 5-minute request and 20-minute job hard timeouts retained.
+
+Cloud deployment additions: vercel.json, src/index.js, GitHub Actions one-shot worker, Supabase migration workflow, Supabase role SQL example, DEPLOY_GITHUB_VERCEL_SUPABASE.md.

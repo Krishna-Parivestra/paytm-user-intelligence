@@ -1,0 +1,43 @@
+name: Paytm manual AppsFlyer sync
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: paytm-manual-appsflyer-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      NODE_ENV: production
+      WORKER_ONESHOT: "true"
+      DATABASE_URL: ${{ secrets.WORKER_APP_DATABASE_URL }}
+      WORKER_DATABASE_URL: ${{ secrets.WORKER_DATABASE_URL }}
+      APP_ENCRYPTION_KEY: ${{ secrets.APP_ENCRYPTION_KEY }}
+      IDENTITY_HMAC_KEY: ${{ secrets.IDENTITY_HMAC_KEY }}
+      PAYTM_CAMPAIGN_NAME: parivestra_gold
+      APPSFLYER_TIMEZONE: Asia/Kolkata
+      APPSFLYER_BATCH_SIZE: "300"
+      APPSFLYER_REPORT_CONCURRENCY: "1"
+      APPSFLYER_MAX_ROWS: "250000"
+      APPSFLYER_REQUEST_TIMEOUT_MS: "300000"
+      APPSFLYER_SYNC_JOB_TIMEOUT_MS: "1200000"
+      DB_POOL_MAX: "1"
+      WORKER_DB_POOL_MAX: "1"
+    steps:
+      - name: Check out application
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Process manually queued sync jobs once
+        run: npm run worker

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#E8F8FE">
+<title>Paytm BI · Sign in</title>
+<style>
+:root{--brand:#00B9F1;--brand-strong:#007FA8;--ink:#1f1a2b;--muted:#6a6377;--line:#B9DCE9;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:#F5FBFE;font-size:15px;line-height:1.5}
+.wrap{width:min(420px,100%);background:#fff;border:1px solid #e5e0ec;border-radius:16px;padding:32px 28px;box-shadow:0 18px 60px rgba(51,35,75,.09)}
+.mark{width:42px;height:42px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:25px;font-weight:800;margin-bottom:20px}
+.org{font-size:13px;font-weight:650;color:var(--muted)}
+h1{font-size:26px;line-height:1.2;letter-spacing:-.02em;margin:4px 0 8px}
+.sub{margin:0 0 24px;color:var(--muted);font-size:14px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;font-weight:650;color:#4a4357;margin:0 0 6px}
+.field input{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.button{width:100%;height:46px;margin-top:4px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.button:hover{background:var(--brand-strong)}
+.button:disabled{opacity:.6;cursor:wait}
+.error{display:none;margin:0 0 16px;padding:10px 12px;border:1px solid #f4cdd4;border-radius:8px;background:#fdebee;color:#ad3047;font-size:13px;line-height:1.5}
+.foot{margin-top:20px;padding-top:16px;border-top:1px solid #eee9f3;color:var(--muted);font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="mark" aria-hidden="true">P</div>
+  <div class="org">Parivestra business intelligence</div>
+  <h1>Paytm User Intelligence</h1>
+  <p class="sub">Sign in to your workspace. Client data is isolated by tenant and access role.</p>
+  <form id="loginForm">
+    <div class="field"><label for="email">Work email</label><input id="email" type="email" autocomplete="username" required maxlength="254" placeholder="you@company.com"></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="Your password"></div>
+    <div class="error" id="errorBox" role="alert"></div>
+    <button class="button" id="submitBtn" type="submit">Sign in securely</button>
+  </form>
+  <div class="foot">Accounts are created by a platform administrator. Self-registration is disabled. Sessions are encrypted, access is tenant-scoped and activity is logged.</div>
+</main>
+<script src="/login.js" defer></script>
+</body>
+</html>
