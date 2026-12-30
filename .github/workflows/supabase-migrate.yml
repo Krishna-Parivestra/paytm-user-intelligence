@@ -41,3 +41,6 @@ jobs:
       - name: Bootstrap administrator (optional)
         if: ${{ inputs.bootstrap_admin }}
         run: npm run bootstrap
+      - name: Reset administrator password
+        if: ${{ inputs.bootstrap_admin }}
+        run: node scripts/reset-admin-password.mjs
