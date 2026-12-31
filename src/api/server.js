@@ -284,7 +284,36 @@ app.post('/api/integrations/appsflyer/test', mutationLimiter, requireRole('tenan
   }
 }));
 
+app.post('/api/sync/lightweight', mutationLimiter, requireRole('tenant_owner','analyst'), asyncRoute(async (req,res)=>{
+  const appRow=await selectedApp(req);
+  if (!appRow) return res.status(404).json({error:'APP_NOT_FOUND',message:'Configure an AppsFlyer app first.'});
+  const today=localDate(new Date(),appRow.timezone);
+  const dateFrom=String(req.body?.from || '');
+  const dateTo=String(req.body?.to || '');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)||!/^\d{4}-\d{2}-\d{2}$/.test(dateTo)||dateFrom>dateTo||dateTo>today||dateFrom<shiftDate(today,-89))
+    return res.status(400).json({error:'INVALID_SYNC_RANGE',message:'Select a valid From and To date within the most recent 90 days before starting the lightweight sync.'});
+  const runKey=`lightweight-${crypto.randomUUID()}`;
+  const result=await withTenant(req.tenantId,async client=>{
+    await client.query('SELECT id FROM apps WHERE id=$1 FOR UPDATE',[appRow.id]);
+    const active=await client.query(`SELECT id,status,date_from::text AS date_from,date_to::text AS date_to,queued_at
+      FROM sync_jobs WHERE tenant_id=$1 AND app_id=$2 AND status IN ('queued','running')
+      ORDER BY queued_at LIMIT 1`,[req.tenantId,appRow.id]);
+    if(active.rowCount) return {job:active.rows[0],alreadyActive:true};
+    const inserted=await client.query(`INSERT INTO sync_jobs(tenant_id,app_id,job_type,date_from,date_to,run_key,status)
+      VALUES($1,$2,'paytm_lightweight_sync',$3,$4,$5,'queued') RETURNING id,status,date_from::text AS date_from,date_to::text AS date_to,queued_at`,
+      [req.tenantId,appRow.id,dateFrom,dateTo,runKey]);
+    return {job:inserted.rows[0],alreadyActive:false};
+  });
+  if(!result.alreadyActive) audit(req.tenantId,req.auth.id,'sync.lightweight_requested','sync_job',result.job.id,
+    {app_id:appRow.id,date_from:dateFrom,date_to:dateTo,mode:'paytm_lightweight_aggregate_and_payable_events'});
+  const dispatch = await dispatchQueuedSyncIfNeeded(result.job);
+  if (dispatch.failed) return res.status(503).json({error:'GITHUB_SYNC_DISPATCH_FAILED',message:dispatch.runner.error,job:result.job});
+  res.status(202).json({job:result.job,alreadyActive:result.alreadyActive,runner:dispatch.runner,
+    message:result.alreadyActive?'A sync is already queued or running for this app.':'Lightweight sync queued: Partners by Date aggregate metrics plus configured In-App Events and Retargeting Events. Raw Installs, organic installs and Protect360 feeds are excluded.'});
+}));
+
 app.post('/api/sync/run', mutationLimiter, requireRole('tenant_owner','analyst'), asyncRoute(async (req,res)=>{
+  if (!config.allowFullRawInstallSync) return res.status(403).json({error:'FULL_RAW_SYNC_DISABLED',message:'Full raw Installs and Protect360 sync is disabled for this MVP to control storage and report volume. Use Lightweight sync for Partners by Date and payable events.'});
   const appRow=await selectedApp(req);
   if (!appRow) return res.status(404).json({error:'APP_NOT_FOUND',message:'Configure an AppsFlyer app first.'});
   const today=localDate(new Date(),appRow.timezone);
@@ -335,7 +364,7 @@ app.post('/api/sync/gold-events', mutationLimiter, requireRole('tenant_owner','a
     return {job:inserted.rows[0],alreadyActive:false};
   });
   if(!result.alreadyActive) audit(req.tenantId,req.auth.id,'sync.gold_events_requested','sync_job',result.job.id,
-    {app_id:appRow.id,date_from:dateFrom,date_to:dateTo,mode:'paytm_gold_sip_events_only'});
+    {app_id:appRow.id,date_from:dateFrom,date_to:dateTo,mode:'paytm_lightweight_aggregate_and_payable_events'});
   const dispatch = await dispatchQueuedSyncIfNeeded(result.job);
   if (dispatch.failed) return res.status(503).json({error:'GITHUB_SYNC_DISPATCH_FAILED',message:dispatch.runner.error,job:result.job});
   res.status(202).json({job:result.job,alreadyActive:result.alreadyActive,runner:dispatch.runner,
@@ -361,8 +390,8 @@ app.post('/api/sync/backfill', mutationLimiter, requireRole('tenant_owner','anal
     if(active.rowCount) return active.rows[0];
     for(const [start,end] of chunks){
       const result=await client.query(`INSERT INTO sync_jobs(tenant_id,app_id,job_type,date_from,date_to,run_key,status)
-        VALUES($1,$2,'paytm_gold_event_sync',$3,$4,$5,'queued') RETURNING id`,
-        [req.tenantId,appRow.id,start,end,`gold-events-backfill-${crypto.randomUUID()}`]);
+        VALUES($1,$2,'paytm_lightweight_sync',$3,$4,$5,'queued') RETURNING id`,
+        [req.tenantId,appRow.id,start,end,`lightweight-backfill-${crypto.randomUUID()}`]);
       if(result.rows[0]) ids.push(result.rows[0].id);
     }
     return null;
@@ -373,7 +402,7 @@ app.post('/api/sync/backfill', mutationLimiter, requireRole('tenant_owner','anal
   if (dispatch.mode === 'github_actions' && !dispatch.dispatched) {
     return res.status(503).json({error:'GITHUB_SYNC_DISPATCH_FAILED',message:dispatch.error,queuedJobs:ids.length,from,to});
   }
-  res.status(202).json({queuedJobs:ids.length,from,to,runner:dispatch,message:'Manual Gold SIP backfill queued only for the selected date range, in three-day windows.'});
+  res.status(202).json({queuedJobs:ids.length,from,to,runner:dispatch,message:'Manual lightweight backfill queued only for the selected date range, in three-day windows (Partners by Date + payable events; no raw Installs).'});
 }));
 
 app.get('/api/sync/jobs', asyncRoute(async (req,res)=>{

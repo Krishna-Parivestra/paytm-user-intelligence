@@ -11,23 +11,23 @@ test('dedicated Gold SIP sync fetches only standard and retargeting in-app event
   const runtime = await read('public/runtime.js');
   assert.match(worker, /job\.job_type === 'paytm_gold_event_sync'/);
   assert.match(worker, /\['in_app_events', \.\.\.\(job\.include_retargeting \? \['retargeting_events'\] : \[\]\)\]/);
-  assert.match(worker, /mode:goldEventOnly\?'paytm_gold_sip_events_only'/);
+  assert.match(worker, /goldEventOnly\?'paytm_gold_sip_events_only'/);
   assert.match(worker, /supersedeLegacyQueuedJobs/);
   assert.match(worker, /run_key LIKE 'auto-%' OR run_key LIKE 'backfill-%'/);
   assert.match(api, /app\.post\('\/api\/sync\/gold-events'/);
   assert.match(api, /'paytm_gold_event_sync'/);
-  assert.match(html, /Sync selected dates/);
-  assert.match(html, /Full sync · selected dates/);
-  assert.match(runtime, /endpoint='\/api\/sync\/gold-events'/);
+  assert.match(html, /Lightweight sync · selected dates/);
+  assert.match(html, /Full raw sync · unavailable in MVP/);
+  assert.match(runtime, /endpoint='\/api\/sync\/lightweight'/);
   assert.match(runtime, /endpoint:'\/api\/sync\/run'/);
 });
 
 test('manual Gold event backfills use the lightweight job type and selected date range', async () => {
   const api = await read('src/api/server.js');
-  assert.match(api, /INSERT INTO sync_jobs\(tenant_id,app_id,job_type,date_from,date_to,run_key,status\)[\s\S]*?'paytm_gold_event_sync'/);
+  assert.match(api, /INSERT INTO sync_jobs\(tenant_id,app_id,job_type,date_from,date_to,run_key,status\)[\s\S]*?'paytm_lightweight_sync'/);
   assert.match(api, /const from=String\(req\.body\?\.from \|\| ''\)/);
   assert.match(api, /const to=String\(req\.body\?\.to \|\| ''\)/);
-  assert.match(api, /Manual Gold SIP backfill queued only for the selected date range/);
+  assert.match(api, /Manual lightweight backfill queued only for the selected date range/);
 });
 
 test('milestone insert metrics represent snapshot rows, not payload-hash inserts in the general warehouse', async () => {

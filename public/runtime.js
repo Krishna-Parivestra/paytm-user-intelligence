@@ -180,7 +180,7 @@
   }
 
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-  async function requestSync({ endpoint='/api/sync/gold-events', buttonId='syncBtn', idleLabel='Sync selected dates' } = {}) {
+  async function requestSync({ endpoint='/api/sync/lightweight', buttonId='syncBtn', idleLabel='Lightweight sync · selected dates' } = {}) {
     if (!activeApp) { toast('Connect an AppsFlyer app first.'); return; }
     const button = $(buttonId);
     if (!button) return;
@@ -297,8 +297,8 @@
       toast(error.message);
     } finally { button.disabled=false; button.textContent='Import transactions'; }
   });
-  $('syncBtn').addEventListener('click', () => requestSync());
-  $('fullSyncBtn')?.addEventListener('click', () => requestSync({endpoint:'/api/sync/run',buttonId:'fullSyncBtn',idleLabel:'Full sync · selected dates'}));
+  $('syncBtn').addEventListener('click', () => requestSync({idleLabel:'Lightweight sync · selected dates'}));
+  $('fullSyncBtn')?.addEventListener('click', () => requestSync({endpoint:'/api/sync/run',buttonId:'fullSyncBtn',idleLabel:'Full raw sync · disabled by default'}));
   $('rawRecordSearchBtn')?.addEventListener('click',()=>loadRawRecords(1).catch(err=>toast(err.message)));
   $('rawRecordExportBtn')?.addEventListener('click',async()=>{
     if(!activeApp){toast('Connect an AppsFlyer app first.');return;}

@@ -97,7 +97,7 @@ function renderAcquisition(){
   const displayPayable=hasLiveDaily?dailyPayable:w.payable;
   const ctiSummary=window.PhonePeDailyPerformance?.buildClickInstallSummary?.(selectedRows)||{rate:null,clicks:0,installs:0,matchedSourceDays:0,sourceDays:0,dimensionLimited:false};
   $('acqKpis').innerHTML=[
-    cardMetric('Install rows',liveMode?fmt(displayInstalls):'—',liveMode?'AppsFlyer install report':'No AppsFlyer data loaded','Selected date range','purple'),
+    cardMetric('Attributed installs',liveMode?fmt(displayInstalls):'—',liveMode?'Partners by Date aggregate':'No AppsFlyer data loaded','Selected date range','purple'),
     cardMetric('Combined milestone occurrences',liveMode?fmt(displayPayable):'—',liveMode?`Reference total across ${activePayableEvents().length} separate events`:'No AppsFlyer data loaded','Not a unique-customer count','green'),
     cardMetric('Click-to-install rate',liveMode&&ctiSummary.rate!==null?pct(ctiSummary.rate):'—',ctiSummary.dimensionLimited?'Clear state, OEM, platform and search filters':`${fmt(ctiSummary.installs)} installs ÷ ${fmt(ctiSummary.clicks)} clicks`,`${fmt(ctiSummary.matchedSourceDays)}/${fmt(ctiSummary.sourceDays)} source-days matched`,'blue')
   ].join('');
@@ -106,7 +106,7 @@ function renderAcquisition(){
   const max=Math.max(1,...stages.map(x=>x[2]||0));
   $('funnel').innerHTML=stages.map(x=>`<div class="funnel-row"><div class="funnel-name">${html(x[0])}</div><div class="funnel-track"><div class="funnel-fill" style="width:${x[2]/max*100}%"></div></div><div class="funnel-count">${x[1]}</div></div>`).join('');
   $('funnelInsight').innerHTML=liveMode
-    ? `<strong>Selected reporting window.</strong> Installs use Install Time; payable events use Event Time. The combined figure counts milestone occurrences across the three event names; it is not a unique-user or backend-validated transaction count. See each milestone below.`
+    ? `<strong>Selected reporting window.</strong> Installs and clicks come from AppsFlyer Partners by Date aggregate rows; payable events use Event Time. Raw install-level records are not downloaded in lightweight mode.`
     : 'Connect Paytm AppsFlyer and sync reports to display real campaign data.';
 
   const dailyTable=$('dailyPerformanceTable');
@@ -126,8 +126,8 @@ function renderAcquisition(){
     note.textContent=dimFiltered
       ? 'Clicks and attributions are aggregate date/source metrics. Clear OEM, state and platform filters to compare their rate at the same breakdown.'
       : noAggregate
-        ? 'Installs are counted by Install Time; payable events by Event Time. CTI rate uses install rows ÷ clicks × 100. Clear device/state/platform filters when comparing aggregate click data.'
-        : 'Installs are counted by Install Time; Events are the configured payable event, counted by Event Time. Click-to-install rate = install rows ÷ clicks × 100.';
+        ? 'Partners by Date aggregate metrics are not available under the current filters. Clear device/state/platform filters to compare source-day click and install totals.'
+        : 'Clicks and aggregate installs come from Partners by Date at date/source level. CTI = aggregate installs ÷ clicks × 100; payable events are counted by Event Time.';
   }
 
   let trend=[];
@@ -226,20 +226,21 @@ function renderLevelOne(){
   ];
   const fraudKnown=fraudTypes.filter(([,key])=>fraud[key]!==null&&fraud[key]!==undefined).length;
   const ctit=data.ctit||{};
+  const rawInstallDetailsAvailable=data.rawInstallDetailsAvailable!==false;
   const flagged=(Number(ctit.under10s)||0)+(Number(ctit.over24h)||0);
   if(kpis)kpis.innerHTML=[
     cardMetric('Attributed installs',fmt(installs),'Install date','', 'purple'),
     cardMetric('Attributed payable events',fmt(payable),'All active configured payable events','', 'green'),
     cardMetric('Click-to-install rate',ctiSummary.rate===null?'—':pct(ctiSummary.rate),ctiSummary.dimensionLimited?'Clear State, OEM, Platform and Search filters':`${fmt(ctiSummary.installs)} matched installs ÷ ${fmt(ctiSummary.clicks)} matched clicks`,`${fmt(ctiSummary.matchedSourceDays)}/${fmt(ctiSummary.sourceDays)} source-days matched`,'blue'),
     cardMetric('Protect360 feeds',`${fraudKnown}/4`,'Report families with data','', 'red'),
-    cardMetric('CTIT review flags',fmt(flagged),'Under 10s + over 24h','', 'amber')
+    cardMetric('CTIT review flags',rawInstallDetailsAvailable?fmt(flagged):'Not included',rawInstallDetailsAvailable?'Under 10s + over 24h':'Requires raw Installs report, disabled in lightweight mode','', 'amber')
   ].join('');
   renderGlobalCti();
 
   const src=$('levelOneSourceTable');
   if(src)src.innerHTML=sourceRows.length?sourceRows.slice(0,500).map(r=>`<tr><td><strong>${html(r.source)}</strong></td><td>${r.clicks===null||r.clicks===undefined?'—':fmt(r.clicks)}</td><td>${fmt(r.installs)}</td><td>${r.ctiRate===null||r.ctiRate===undefined?'—':pct(r.ctiRate)}</td><td>${fmt(r.attributed_transactions)}</td><td>${fmt(r.unique_transacting_users)}</td></tr>`).join(''):'<tr><td colspan="6" class="empty-cell">No media-source rows in this period.</td></tr>';
   const sourceNote=$('levelOneSourceNote');
-  if(sourceNote)sourceNote.textContent='The payable-event column is combined across configured milestones. Separate Day 1, Day 30 and Day 60 source/publisher counts appear in the milestone tables above. Events use Event Time; installs use Install Time.';
+  if(sourceNote)sourceNote.textContent='The payable-event column is combined across configured milestones. Source-level install totals use Partners by Date aggregates; individual publisher/device install details require raw Installs, which are disabled in lightweight mode. Events use Event Time; installs use Install Time. Partners by Date installs are aggregate metrics; raw install-level details are disabled in lightweight mode.';
   const geo=$('levelOneGeoTable');
   if(geo)geo.innerHTML=geoRows.length?geoRows.slice(0,100).map(r=>`<tr><td><button class="geo-select" type="button" data-state-select="${html(r.state||'Unknown')}">${html(r.state||'Unknown')}</button></td><td><strong>${fmt(r.attributed_transactions)}</strong></td><td>${pct(payable?100*Number(r.attributed_transactions||0)/payable:null)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty-cell">No state event data in this period.</td></tr>';
   renderIndiaEventMap(geoRows);
@@ -270,23 +271,23 @@ function renderLevelOne(){
   }
   if(ctiSourceSummary)ctiSourceSummary.innerHTML=ctiSourceRows.length?ctiSourceRows.map(r=>{const totalInstalls=r.totalPeriodInstalls===null?'Not synced':fmt(r.totalPeriodInstalls);const matchedInstalls=r.installs===null?'No matched install data':`${fmt(r.installs)} installs on matched dates`;return `<tr><td><strong>${html(r.source)}</strong></td><td>${r.clicks===null?'Not synced':fmt(r.clicks)}</td><td>${totalInstalls}<span class="ctit-sub">${html(matchedInstalls)}</span></td><td><strong>${r.rate===null?'—':pct(r.rate)}</strong></td><td>${fmt(r.coveredDays)}/${fmt(r.totalDays)} matched days</td><td>${fmt(r.payableEvents)}</td></tr>`;}).join(''):'<tr><td colspan="6" class="empty-cell">No click or install rows for the selected period.</td></tr>';
   const ctitStats=$('levelOneCtitStats');
-  if(ctitStats)ctitStats.innerHTML=[
+  if(ctitStats)ctitStats.innerHTML=rawInstallDetailsAvailable?[
     ['Installs assessed',fmt(ctit.installs)],
     ['Under 10 seconds',fmt(ctit.under10s)],
     ['Over 24 hours',fmt(ctit.over24h)],
     ['CTIT missing',fmt(ctit.missing)],
     ['Protect360 excluded',fmt(ctit.p360Excluded)],
     ['Provisional clean',fmt(ctit.provisionalBillableCandidates)]
-  ].map(([label,value])=>`<div class="split-stat"><small>${html(label)}</small><b>${value}</b></div>`).join('');
+  ].map(([label,value])=>`<div class="split-stat"><small>${html(label)}</small><b>${value}</b></div>`).join(''):'<div class="empty">CTIT requires raw Click Time and Install Time records. Raw Installs are disabled in lightweight sync.</div>';
   const note=$('levelOneCtitNote');
-  if(note)note.textContent='Under 10s and over 24h are review flags, not automatic fraud decisions.';
+  if(note)note.textContent=rawInstallDetailsAvailable?'Under 10s and over 24h are review flags, not automatic fraud decisions.':'CTIT is unavailable in lightweight mode because individual install timestamps are not downloaded.';
 
   const ctitRows=(ctit.bySource||[])
     .filter(r=>matchesSearch({source:r.source,campaign:'',publisher:'',deviceModel:'',oem:'',state:'',platform:'',appId:''}))
     .sort((a,b)=>(Number(b.installs)||0)-(Number(a.installs)||0));
   const ctitTable=$('ctitSourceTable');
   if(ctitTable){
-    ctitTable.innerHTML=ctitRows.length?ctitRows.map(r=>{
+    ctitTable.innerHTML=!rawInstallDetailsAvailable?'<tr><td colspan="9" class="empty-cell">CTIT details require raw Installs data, which is disabled in lightweight mode.</td></tr>':ctitRows.length?ctitRows.map(r=>{
       const installs=Number(r.installs)||0,assessed=Number(r.assessed)||0;
       const under=Number(r.under10s)||0,over=Number(r.over24h)||0;
       return `<tr>
@@ -306,7 +307,7 @@ function renderLevelOne(){
   if(bars){
     const chartRows=ctitRows.filter(r=>r.medianSeconds!==null&&r.medianSeconds!==undefined);
     const maxMedian=Math.max(1,...chartRows.map(r=>Number(r.medianSeconds)||0));
-    bars.innerHTML=chartRows.length?chartRows.slice(0,8).map(r=>bar(r.source,Number(r.medianSeconds)||0,maxMedian,durationLabel(r.medianSeconds),'purple')).join(''):'<div class="empty">Median CTIT is not available for these sources.</div>';
+    bars.innerHTML=!rawInstallDetailsAvailable?'<div class="empty">CTIT requires raw install timestamps and is disabled in lightweight mode.</div>':chartRows.length?chartRows.slice(0,8).map(r=>bar(r.source,Number(r.medianSeconds)||0,maxMedian,durationLabel(r.medianSeconds),'purple')).join(''):'<div class="empty">Median CTIT is not available for these sources.</div>';
   }
 }
 

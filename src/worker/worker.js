@@ -37,7 +37,7 @@ async function claimJob(){
       FROM sync_jobs j JOIN apps a ON a.id=j.app_id AND a.tenant_id=j.tenant_id
       JOIN integrations i ON i.app_id=a.id AND i.tenant_id=a.tenant_id AND i.provider='appsflyer'
       WHERE j.status='queued' AND a.is_active=true
-      ORDER BY CASE WHEN j.job_type='paytm_gold_event_sync' THEN 0 ELSE 1 END,j.queued_at LIMIT 1 FOR UPDATE OF j SKIP LOCKED`);
+      ORDER BY CASE WHEN j.job_type IN ('paytm_gold_event_sync','paytm_lightweight_sync') THEN 0 ELSE 1 END,j.queued_at LIMIT 1 FOR UPDATE OF j SKIP LOCKED`);
     if(!result.rowCount){await client.query('COMMIT');return null;}
     const job=result.rows[0];
     await client.query(`UPDATE sync_jobs SET status='running',attempts=attempts+1,started_at=now(),error_code=NULL,error_message=NULL WHERE id=$1`,[job.id]);
@@ -143,24 +143,35 @@ async function executeJob(job, signal){
   const payableEventNames=eventNameVariants(Array.isArray(job.payable_event_names) ? job.payable_event_names : []);
   if(!payableEventNames.length) throw new Error('The app has no configured payable events.');
 
-  // Gold SIP event sync deliberately requests only the two raw event report
-  // families used by the Day 1 / Day 30 / Day 60 counters. Full workspace sync
-  // retains install, partner and Protect360 feeds for the other dashboard views.
+  // Lightweight mode is the default MVP path: aggregate Partners by Date
+  // (clicks + aggregate installs) plus the configured payable event reports.
+  // It intentionally avoids raw Installs and Protect360 downloads, which can be
+  // very large. Gold-event-only mode remains available for event-only refreshes.
+  const lightweightSync = job.job_type === 'paytm_lightweight_sync';
   const goldEventOnly = job.job_type === 'paytm_gold_event_sync';
-  const planTypes = goldEventOnly
-    ? ['in_app_events', ...(job.include_retargeting ? ['retargeting_events'] : [])]
-    : [
-        'partners_daily',
-        'installs',
-        'in_app_events',
-        'organic_installs',
-        'p360_blocked_installs',
-        'p360_post_attribution_installs',
-        'p360_blocked_events',
-        'p360_post_attribution_events',
-        ...(job.include_retargeting ? ['retargeting_installs','retargeting_events'] : []),
-      ];
-  const requiredTypes = goldEventOnly
+  const fullRawSync = !lightweightSync && !goldEventOnly;
+  if (fullRawSync && !config.allowFullRawInstallSync) {
+    throw Object.assign(
+      new Error('Full raw Installs / Protect360 sync is disabled for this MVP. Use the default lightweight sync, or explicitly enable ALLOW_FULL_RAW_INSTALL_SYNC when raw install-level analysis is required.'),
+      { code: 'FULL_RAW_SYNC_DISABLED' },
+    );
+  }
+  const planTypes = lightweightSync
+    ? ['partners_daily', 'in_app_events', ...(job.include_retargeting ? ['retargeting_events'] : [])]
+    : goldEventOnly
+      ? ['in_app_events', ...(job.include_retargeting ? ['retargeting_events'] : [])]
+      : [
+          'partners_daily',
+          'installs',
+          'in_app_events',
+          'organic_installs',
+          'p360_blocked_installs',
+          'p360_post_attribution_installs',
+          'p360_blocked_events',
+          'p360_post_attribution_events',
+          ...(job.include_retargeting ? ['retargeting_installs','retargeting_events'] : []),
+        ];
+  const requiredTypes = lightweightSync || goldEventOnly
     ? new Set(planTypes)
     : new Set(['installs','in_app_events', ...(job.include_retargeting ? ['retargeting_events'] : [])]);
   const plan = planTypes.map(type => {
@@ -174,12 +185,12 @@ async function executeJob(job, signal){
     return { report, eventNames, required: requiredTypes.has(type) };
   });
 
-  const effectiveConcurrency = goldEventOnly ? 1 : config.appsflyerReportConcurrency;
+  const effectiveConcurrency = (lightweightSync || goldEventOnly) ? 1 : config.appsflyerReportConcurrency;
   console.info(JSON.stringify({
     event:'sync.started',jobId:job.id,dateFrom,dateTo,
     reports:plan.map(item=>item.report.type),payableEventNames,
     eventFilterMode:'appsflyer_query_filter_with_individual_retry_only_for_event_name_errors_and_local_validation',
-    mode:goldEventOnly?'paytm_gold_sip_events_only':'level_one_attribution_and_protect360',concurrency:effectiveConcurrency,batchSize:config.appsflyerBatchSize,
+    mode:lightweightSync?'paytm_lightweight_aggregate_and_payable_events':(goldEventOnly?'paytm_gold_sip_events_only':'level_one_attribution_and_protect360'),concurrency:effectiveConcurrency,batchSize:config.appsflyerBatchSize,
   }));
 
   const results = await mapWithConcurrency(plan, effectiveConcurrency, async ({report,eventNames,required}) => {
@@ -215,15 +226,16 @@ async function executeJob(job, signal){
       });
     }
     try {
-      // AppsFlyer enforces a daily in-app event report download quota per app.
-      // Remember an explicit quota response for 24 hours so repeat clicks or a
-      // full-workspace sync do not keep requesting a report that cannot succeed.
+      // AppsFlyer resets daily report quotas at 00:00 UTC. Remember an explicit
+      // quota response only until the next UTC midnight, not for a rolling 24 hours.
       // This cooldown is limited to standard in_app_events; independent report
       // families (including retargeting_events) continue normally.
       if (report.type === 'in_app_events') {
         const recentQuotaFailure = await withTenant(job.tenant_id, client => client.query(
           `SELECT l.created_at FROM sync_logs l
            JOIN sync_jobs j ON j.id=l.job_id AND j.tenant_id=l.tenant_id AND j.app_id=l.app_id
+           WHERE l.tenant_id=current_setting('app.tenant_id')::uuid
+             AND l.app_id=$1 AND l.report_type='in_app_events' AND l.status='failed'
            WHERE l.tenant_id=current_setting('app.tenant_id')::uuid
              AND l.app_id=$1 AND l.report_type='in_app_events' AND l.status='failed'
              AND l.created_at >= (
@@ -233,15 +245,19 @@ async function executeJob(job, signal){
                l.error_code='APPSFLYER_DAILY_QUOTA_EXCEEDED'
                OR (l.error_code='APPSFLYER_HTTP_400' AND j.error_message ILIKE '%maximum number of in-app event reports%')
              )
+             AND (
+               l.error_code='APPSFLYER_DAILY_QUOTA_EXCEEDED'
+               OR (l.error_code='APPSFLYER_HTTP_400' AND j.error_message ILIKE '%maximum number of in-app event reports%')
+             )
            ORDER BY l.created_at DESC LIMIT 1`, [job.app_id]
         ));
         if (recentQuotaFailure.rowCount) {
           const lastFailureAt = recentQuotaFailure.rows[0].created_at;
-          const cooldownError = new Error(`AppsFlyer reported its daily In-App Events download limit at ${new Date(lastFailureAt).toISOString()}. This report was not requested again during the 24-hour cooldown. Other report families can still sync.`);
+          const cooldownError = new Error(`AppsFlyer reported its daily In-App Events download limit at ${new Date(lastFailureAt).toISOString()}. This report was not requested again during the current UTC quota day. Other report families can still sync.`);
           cooldownError.code = 'APPSFLYER_DAILY_QUOTA_COOLDOWN';
           console.info(JSON.stringify({
             event: 'sync.report.skipped_daily_quota_cooldown', jobId: job.id,
-            reportType: report.type, lastQuotaFailureAt: lastFailureAt,
+            reportType: report.type, lastQuotaFailureAt: lastFailureAt, cooldownResetsAt: new Date(Math.floor(Date.now() / 86400000 + 1) * 86400000).toISOString(),
           }));
           throw cooldownError;
         }

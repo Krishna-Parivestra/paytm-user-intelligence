@@ -21,14 +21,14 @@
     <button class="btn icon-btn sidebar-toggle" id="sidebarToggleBtn" type="button" aria-label="Show navigation" aria-controls="dashboardSidebar" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
-    <button class="btn primary" id="syncBtn" type="button">Sync selected dates</button>
+    <button class="btn primary" id="syncBtn" type="button">Lightweight sync · selected dates</button>
     <details class="menu" id="topMenu">
       <summary class="btn icon-btn" aria-label="More actions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>
       <div class="menu-panel">
         <button class="menu-item" id="connectBtn" type="button">Connect AppsFlyer</button>
         <button class="menu-item" id="schemaBtn" type="button">Schema &amp; event mapping</button>
         <button class="menu-item" id="exportBtn" type="button">Export filtered data</button>
-        <button class="menu-item" id="fullSyncBtn" type="button">Full sync · selected dates</button>
+        <button class="menu-item" id="fullSyncBtn" type="button" disabled title="Raw Installs and Protect360 downloads are disabled in the lightweight MVP.">Full raw sync · unavailable in MVP</button>
         <hr class="menu-sep">
         <button class="menu-item" id="logoutBtn" type="button">Sign out</button>
       </div>
@@ -273,10 +273,10 @@
         <div class="section-row"><h2>Event capture and quality policy</h2><span class="hint">Tenant owner controls</span></div>
         <div class="grid g2">
           <div class="card">
-            <div class="card-head"><div><h3>Gold SIP event sync</h3><p>Sync selected dates fetches only standard In-App Events and Retargeting Events for the active payable event names and selected From / To range.</p></div></div>
-            <p class="schema-note" style="margin-top:0">Gold SIP milestone counts use the raw rows returned by these two AppsFlyer event reports. No AppsFlyer ID matching, identity deduplication or cross-report deduplication is applied. Use Full workspace sync from the top-right menu to refresh install, partner and Protect360 feeds.</p>
+            <div class="card-head"><div><h3>Lightweight sync</h3><p>The default sync fetches Partners by Date (aggregate clicks and installs) plus configured In-App Events and Retargeting Events for the selected date range.</p></div></div>
+            <p class="schema-note" style="margin-top:0">Gold SIP milestone counts use the raw payable-event rows returned by the event reports. Partners by Date supplies aggregate clicks and installs for CTI. Raw Installs, organic installs and Protect360 feeds are intentionally disabled in this MVP to avoid large downloads. CTIT and device-level install diagnostics require raw install data and will remain unavailable.</p>
             <div class="filter" style="margin-top:14px"><label for="ctitPolicyInput">CTIT treatment</label><select id="ctitPolicyInput"><option value="flag_only">Flag for investigation (default)</option><option value="exclude_flagged">Exclude flagged installs from quality / billable counts</option></select></div>
-            <p class="schema-note">Current CTIT rule: under 10 seconds or over 24 hours is flagged. The flat-tail analysis beyond 24 hours is not implemented yet. Missing CTIT is shown separately. Exclusion stays off by default until Paytm confirms the flat-tail definition and billing policy.</p>
+            <p class="schema-note">CTIT policy is retained for a future raw-install analysis mode. It is not calculated in lightweight mode because individual click and install timestamps are not downloaded. Exclusion stays off by default until Paytm confirms the flat-tail definition and billing policy.</p>
             <div class="modal-foot"><span class="schema-note" id="appPolicyMessage"></span><button type="button" class="btn primary" id="saveAppPolicyBtn">Save app policy</button></div>
           </div>
           <div class="card">
@@ -321,7 +321,7 @@
       <div class="modal-foot"><span class="schema-note" id="integrationMessage">Save the integration, test access, then manually sync the dates selected in the dashboard.</span><div style="display:flex;gap:8px"><button type="button" class="btn" id="testIntegrationBtn">Test connection</button><button type="submit" class="btn primary">Save securely</button></div></div>
     </form>
     <div class="divider"></div>
-    <div class="modal-foot"><div><h3>Historical Gold SIP event backfill</h3><div class="schema-note">Manually queues only the From / To dates currently selected in the dashboard. No rolling or automatic backfill is performed.</div></div><button type="button" class="btn" id="backfillBtn">Backfill selected dates</button></div>
+    <div class="modal-foot"><div><h3>Historical lightweight backfill</h3><div class="schema-note">Manually queues the selected date range in three-day windows. Fetches Partners by Date aggregate metrics and payable events, without raw Installs. No automatic backfill is performed.</div></div><button type="button" class="btn" id="backfillBtn">Backfill lightweight data</button></div>
   </div>
 </div>
 

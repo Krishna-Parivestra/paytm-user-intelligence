@@ -44,3 +44,10 @@ jobs:
       - name: Reset administrator password
         if: ${{ inputs.bootstrap_admin }}
         run: node scripts/reset-admin-password.mjs
+      - name: Diagnose administrator login
+        if: ${{ inputs.bootstrap_admin }}
+        env:
+          DATABASE_URL: ${{ secrets.WORKER_APP_DATABASE_URL }}
+          LOGIN_DIAG_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          LOGIN_DIAG_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+        run: node scripts/diagnose-login.mjs

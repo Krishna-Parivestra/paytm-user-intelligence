@@ -1,6 +1,13 @@
 Paytm User Intelligence & Business Intelligence Platform
-Release: 1.2.4
+Release: 1.2.5
 Source dashboard: supplied PhonePe User Intelligence Platform v0.2.16
+
+v1.2.5 changes:
+- Default sync is lightweight: Partners by Date aggregate metrics plus standard and retargeting payable-event reports.
+- Raw Installs, organic installs and Protect360 feeds are disabled by default and guarded in both API and worker.
+- Level 1 source install totals fall back to Partners by Date aggregates when raw Installs are absent; CTI uses matched date/source aggregate installs and clicks.
+- CTIT and install-level device diagnostics are explicitly marked unavailable in lightweight mode.
+- Backfill uses lightweight three-day jobs; quota cooldown now ends at next UTC midnight, aligned to AppsFlyer quota day.
 
 v1.2.4 changes:
 - Payable milestone cards and breakdowns use the selected Event Time range, validate response-range metadata, and discard stale requests.

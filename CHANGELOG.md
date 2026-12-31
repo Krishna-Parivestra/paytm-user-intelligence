@@ -1,3 +1,13 @@
+## 1.2.5 — Lightweight aggregate sync
+
+- Default manual sync fetches Partners by Date (aggregate clicks, attributions and installs) plus payable In-App Events and Retargeting Events.
+- Raw Installs, organic installs and Protect360 feeds are disabled by default and blocked at both the API and worker layers.
+- Source-level install totals use Partners by Date aggregates when raw install rows are absent.
+- CTI remains available at date/source grain; CTIT and device-level install diagnostics are clearly marked unavailable without raw install timestamps.
+- Selected-date backfill uses lightweight three-day jobs.
+- In-App Events quota cooldown is aligned to AppsFlyer UTC calendar-day reset rather than a rolling 24-hour window.
+- Preserves administrator reset/diagnostic workflow steps used by the deployed setup. No database migration required.
+
 # Changelog
 
 ## 1.2.4 — Dashboard date-filter and conversion fixes

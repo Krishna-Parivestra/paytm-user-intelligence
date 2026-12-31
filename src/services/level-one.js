@@ -290,11 +290,37 @@ export async function getLevelOneAttribution({ tenantId, appId, from, to, timezo
       aggregateBreakdownLimited: hasNonSourceDimensions,
     })).sort((a,b) => b.date.localeCompare(a.date) || a.source.localeCompare(b.source));
 
+    // If raw Installs are absent (the default lightweight sync), use the
+    // Partners by Date aggregate Installs metric for source-level totals.
+    // Keep those totals in dedicated aggregate rows so publisher/sub-publisher
+    // detail from payable events is not falsely allocated across those installs.
+    const rawInstallsBySource = new Map();
+    for (const row of dailyInstallResult.rows) {
+      const source = String(row.source || 'Organic / Unattributed');
+      rawInstallsBySource.set(source, (rawInstallsBySource.get(source) || 0) + Number(row.installs || 0));
+    }
+    const aggregateInstallsBySource = new Map();
+    for (const row of partnersDailyResult.rows) {
+      const item = parsePartnersDailyPayload(row.raw_payload || {});
+      const source = item.source || row.source || 'Organic / Unattributed';
+      if (item.installs === null || !source) continue;
+      aggregateInstallsBySource.set(source, (aggregateInstallsBySource.get(source) || 0) + item.installs);
+    }
+    const sourceSplitOutput = [...sourceResult.rows];
+    for (const [source, installs] of aggregateInstallsBySource) {
+      if ((rawInstallsBySource.get(source) || 0) > 0) continue;
+      sourceSplitOutput.push({
+        source, publisher: '(aggregate)', sub_publisher: '(aggregate)', installs,
+        attributed_transactions: 0, unique_transacting_users: 0,
+      });
+    }
+    const rawInstallDetailsAvailable = dailyInstallResult.rows.length > 0;
+
     const ctit = ctitResult.rows[0] || {};
     const fraud = Object.fromEntries(fraudResult.rows.map(row => [row.report_type, row]));
     const availability = Object.fromEntries(availabilityResult.rows.map(row => [row.report_type, row]));
     return {
-      sourceSplit: sourceResult.rows,
+      sourceSplit: sourceSplitOutput,
       sourceUniqueUsers: sourceUserResult.rows,
       geoSplit: geoResult.rows,
       deviceSplit: deviceResult.rows,
@@ -327,6 +353,7 @@ export async function getLevelOneAttribution({ tenantId, appId, from, to, timezo
         policy: 'Provisional clean candidates exclude Protect360-linked installs and CTIT below 10 seconds or above 24 hours. The >24-hour bucket is withheld conservatively; statistical flat-tail classification still needs an agreed rule.',
       },
       reportAvailability: availability,
+      rawInstallDetailsAvailable,
       dailyPerformance,
       meta: { eventNames: payableEventNames, from, to, attributionBasis: 'AppsFlyer install attribution; payable rows grouped by Event Time' },
     };
