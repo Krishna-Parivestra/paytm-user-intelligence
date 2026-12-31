@@ -226,7 +226,9 @@ async function executeJob(job, signal){
            JOIN sync_jobs j ON j.id=l.job_id AND j.tenant_id=l.tenant_id AND j.app_id=l.app_id
            WHERE l.tenant_id=current_setting('app.tenant_id')::uuid
              AND l.app_id=$1 AND l.report_type='in_app_events' AND l.status='failed'
-             AND l.created_at >= now()-interval '24 hours'
+             AND l.created_at >= (
+               date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+             )
              AND (
                l.error_code='APPSFLYER_DAILY_QUOTA_EXCEEDED'
                OR (l.error_code='APPSFLYER_HTTP_400' AND j.error_message ILIKE '%maximum number of in-app event reports%')
