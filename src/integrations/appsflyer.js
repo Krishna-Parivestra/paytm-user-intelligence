@@ -263,13 +263,22 @@ export async function streamAppsFlyerReport({
 
   if (!response.ok) {
     const preview = await responsePreview(response, 2048, requestSignal);
-    const dailyQuotaExceeded = /maximum number of .*in-app event reports.*downloaded today|maximum number of .*reports.*downloaded today|daily report download limit|report download quota/i.test(String(preview || ''));
-    const err = new Error(dailyQuotaExceeded
-      ? `AppsFlyer daily In-App Events report quota has been reached for this app. No additional event-report retries were made. Try again after AppsFlyer resets the daily quota.${preview ? ` Response: ${preview}` : ''}`
+    const responseText = String(preview || '');
+    const dailyQuotaExceeded = report.type === 'in_app_events'
+      && /maximum number of .*in-app event reports.*downloaded today|maximum number of .*reports.*downloaded today|daily report download limit|report download quota/i.test(responseText);
+    const partnersDailyQuotaExceeded = report.type === 'partners_daily'
+      && /limit reached for partners-daily-report|partners[- ]daily report.{0,80}(daily )?quota|aggregate.{0,40}report quota/i.test(responseText);
+    const quotaMessage = partnersDailyQuotaExceeded
+      ? 'AppsFlyer daily Partners by Date aggregate Pull API quota has been reached. No additional Partners by Date requests will be made for this app until the next UTC quota day.'
+      : 'AppsFlyer daily In-App Events report quota has been reached for this app. No additional event-report retries were made. Try again after AppsFlyer resets the daily quota.';
+    const err = new Error((dailyQuotaExceeded || partnersDailyQuotaExceeded)
+      ? `${quotaMessage}${preview ? ` Response: ${preview}` : ''}`
       : `AppsFlyer ${report.type} request failed (${response.status}) for ${from} to ${to}.${preview ? ` Response: ${preview}` : ''}`);
-    err.code = dailyQuotaExceeded ? 'APPSFLYER_DAILY_QUOTA_EXCEEDED' : `APPSFLYER_HTTP_${response.status}`;
+    err.code = partnersDailyQuotaExceeded
+      ? 'APPSFLYER_AGGREGATE_DAILY_QUOTA_EXCEEDED'
+      : dailyQuotaExceeded ? 'APPSFLYER_DAILY_QUOTA_EXCEEDED' : `APPSFLYER_HTTP_${response.status}`;
     err.status = response.status;
-    err.dailyQuotaExceeded = dailyQuotaExceeded;
+    err.dailyQuotaExceeded = dailyQuotaExceeded || partnersDailyQuotaExceeded;
     err.reportType = report.type; err.dateFrom = from; err.dateTo = to;
     console.warn(JSON.stringify({
       event: 'appsflyer.report.http_error', reportType: report.type,

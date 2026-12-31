@@ -1,6 +1,12 @@
 Paytm User Intelligence & Business Intelligence Platform
-Release: 1.2.5
+Release: 1.2.6
 Source dashboard: supplied PhonePe User Intelligence Platform v0.2.16
+
+v1.2.6 changes:
+- Simplified the In-App Events quota guard to a parameterized UTC-day lookup, avoiding the SQL syntax failure seen before the AppsFlyer request.
+- Detects and cools down Partners by Date aggregate quota exhaustion for the current UTC day; reuses the already-recorded v1.2.5 HTTP 403 as a same-day cooldown signal.
+- Partners by Date is optional in lightweight mode, so aggregate quota limits produce a partial sync while successful payable-event reports are retained.
+- Adds PostgreSQL error position/routine fields to report failure logs. No database migration.
 
 v1.2.5 changes:
 - Default sync is lightweight: Partners by Date aggregate metrics plus standard and retargeting payable-event reports.

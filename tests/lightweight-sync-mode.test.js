@@ -34,8 +34,9 @@ test('level-one uses Partners by Date aggregate installs when raw install rows a
   assert.match(dashboard, /CTIT details require raw Installs data/);
 });
 
-test('quota cooldown is bounded to the current UTC calendar day', async () => {
+test('quota cooldown is bounded to the current UTC calendar day using a parameterized timestamp', async () => {
   const worker = await read('src/worker/worker.js');
-  assert.match(worker, /date_trunc\('day', now\(\) AT TIME ZONE 'UTC'\) AT TIME ZONE 'UTC'/);
+  assert.match(worker, /utcDayStart\.setUTCHours\(0, 0, 0, 0\)/);
+  assert.match(worker, /created_at >= \$4::timestamptz/);
   assert.doesNotMatch(worker, /l\.created_at >= now\(\)-interval '24 hours'/);
 });

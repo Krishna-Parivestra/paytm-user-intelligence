@@ -171,9 +171,14 @@ async function executeJob(job, signal){
           'p360_post_attribution_events',
           ...(job.include_retargeting ? ['retargeting_installs','retargeting_events'] : []),
         ];
-  const requiredTypes = lightweightSync || goldEventOnly
-    ? new Set(planTypes)
-    : new Set(['installs','in_app_events', ...(job.include_retargeting ? ['retargeting_events'] : [])]);
+  // In lightweight mode, payable-event reports are required while Partners by
+  // Date is an aggregate enhancement. A daily aggregate quota must not discard
+  // otherwise successful payable-event ingestion; the job is marked partial.
+  const requiredTypes = lightweightSync
+    ? new Set(planTypes.filter(type => type !== 'partners_daily'))
+    : goldEventOnly
+      ? new Set(planTypes)
+      : new Set(['installs','in_app_events', ...(job.include_retargeting ? ['retargeting_events'] : [])]);
   const plan = planTypes.map(type => {
     const report = reportDefinitions.find(item => item.type === type);
     if (!report) throw new Error(`AppsFlyer report definition is missing: ${type}`);
@@ -226,38 +231,43 @@ async function executeJob(job, signal){
       });
     }
     try {
-      // AppsFlyer resets daily report quotas at 00:00 UTC. Remember an explicit
-      // quota response only until the next UTC midnight, not for a rolling 24 hours.
-      // This cooldown is limited to standard in_app_events; independent report
-      // families (including retargeting_events) continue normally.
-      if (report.type === 'in_app_events') {
+      // AppsFlyer report quotas reset at 00:00 UTC. Use a UTC-midnight
+      // timestamp calculated in JavaScript and passed as a bind parameter; this
+      // keeps the guard SQL simple and avoids timezone-expression parser issues.
+      // Partners by Date has a separate aggregate Pull API quota from raw events.
+      const quotaCodesByReport = {
+        in_app_events: ['APPSFLYER_DAILY_QUOTA_EXCEEDED'],
+        // Include generic 403 for the current UTC day to honor the already-recorded
+        // v1.2.5 "Limit reached for partners-daily-report" response.
+        partners_daily: ['APPSFLYER_AGGREGATE_DAILY_QUOTA_EXCEEDED', 'APPSFLYER_HTTP_403'],
+      };
+      const quotaCodes = quotaCodesByReport[report.type];
+      if (quotaCodes) {
+        const utcDayStart = new Date();
+        utcDayStart.setUTCHours(0, 0, 0, 0);
         const recentQuotaFailure = await withTenant(job.tenant_id, client => client.query(
-          `SELECT l.created_at FROM sync_logs l
-           JOIN sync_jobs j ON j.id=l.job_id AND j.tenant_id=l.tenant_id AND j.app_id=l.app_id
-           WHERE l.tenant_id=current_setting('app.tenant_id')::uuid
-             AND l.app_id=$1 AND l.report_type='in_app_events' AND l.status='failed'
-           WHERE l.tenant_id=current_setting('app.tenant_id')::uuid
-             AND l.app_id=$1 AND l.report_type='in_app_events' AND l.status='failed'
-             AND l.created_at >= (
-               date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
-             )
-             AND (
-               l.error_code='APPSFLYER_DAILY_QUOTA_EXCEEDED'
-               OR (l.error_code='APPSFLYER_HTTP_400' AND j.error_message ILIKE '%maximum number of in-app event reports%')
-             )
-             AND (
-               l.error_code='APPSFLYER_DAILY_QUOTA_EXCEEDED'
-               OR (l.error_code='APPSFLYER_HTTP_400' AND j.error_message ILIKE '%maximum number of in-app event reports%')
-             )
-           ORDER BY l.created_at DESC LIMIT 1`, [job.app_id]
+          `SELECT created_at
+             FROM sync_logs
+            WHERE tenant_id=current_setting('app.tenant_id')::uuid
+              AND app_id=$1
+              AND report_type=$2
+              AND status='failed'
+              AND error_code = ANY($3::text[])
+              AND created_at >= $4::timestamptz
+            ORDER BY created_at DESC
+            LIMIT 1`,
+          [job.app_id, report.type, quotaCodes, utcDayStart]
         ));
         if (recentQuotaFailure.rowCount) {
           const lastFailureAt = recentQuotaFailure.rows[0].created_at;
-          const cooldownError = new Error(`AppsFlyer reported its daily In-App Events download limit at ${new Date(lastFailureAt).toISOString()}. This report was not requested again during the current UTC quota day. Other report families can still sync.`);
-          cooldownError.code = 'APPSFLYER_DAILY_QUOTA_COOLDOWN';
+          const cooldownError = new Error(`AppsFlyer reported the daily ${report.type} quota limit at ${new Date(lastFailureAt).toISOString()}. This report was not requested again during the current UTC quota day. Other report families can still sync.`);
+          cooldownError.code = report.type === 'partners_daily'
+            ? 'APPSFLYER_AGGREGATE_DAILY_QUOTA_COOLDOWN'
+            : 'APPSFLYER_DAILY_QUOTA_COOLDOWN';
           console.info(JSON.stringify({
             event: 'sync.report.skipped_daily_quota_cooldown', jobId: job.id,
-            reportType: report.type, lastQuotaFailureAt: lastFailureAt, cooldownResetsAt: new Date(Math.floor(Date.now() / 86400000 + 1) * 86400000).toISOString(),
+            reportType: report.type, lastQuotaFailureAt: lastFailureAt,
+            cooldownResetsAt: new Date(utcDayStart.getTime() + 86400000).toISOString(),
           }));
           throw cooldownError;
         }
@@ -278,7 +288,8 @@ async function executeJob(job, signal){
     } catch(error) {
       if (signal?.aborted) throw signal.reason || error;
       console.error(JSON.stringify({event:'sync.report.failed',jobId:job.id,reportType:report.type,
-        required,code:String(error.code||'REPORT_FAILED'),message:error.message}));
+        required,code:String(error.code||'REPORT_FAILED'),message:error.message,
+        databasePosition:error.position||null,databaseRoutine:error.routine||null}));
       await writeSyncLog({tenantId:job.tenant_id,appId:job.app_id,jobId:job.id,reportType:report.type,
         from:reportFrom,to:reportTo,status:'failed',errorCode:error.code||'REPORT_FAILED',timezone:job.timezone}).catch(()=>{});
       return {ok:false,required,reportType:report.type,error};

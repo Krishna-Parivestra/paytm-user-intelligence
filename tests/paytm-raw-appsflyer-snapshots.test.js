@@ -89,8 +89,9 @@ test('local Docker defaults impose modest resource limits and bounded AppsFlyer 
   assert.match(worker, /const effectiveConcurrency = \(lightweightSync \|\| goldEventOnly\) \? 1 : config\.appsflyerReportConcurrency/);
   assert.match(worker, /mapWithConcurrency\(plan, effectiveConcurrency/);
   assert.match(worker, /APPSFLYER_DAILY_QUOTA_EXCEEDED/);
-  assert.match(worker, /APPSFLYER_HTTP_400.*maximum number of in-app event reports/s);
-  assert.match(worker, /date_trunc\('day', now\(\) AT TIME ZONE 'UTC'\) AT TIME ZONE 'UTC'/);
+  assert.match(worker, /in_app_events: \['APPSFLYER_DAILY_QUOTA_EXCEEDED'\]/);
+  assert.match(worker, /created_at >= \$4::timestamptz/);
+  assert.match(worker, /utcDayStart\.setUTCHours\(0, 0, 0, 0\)/);
   assert.match(worker, /sync\.report\.skipped_daily_quota_cooldown/);
   assert.match(worker, /const detail=String\(result\.error\.message\|\|''\)/);
   assert.match(pool, /max: config\.dbPoolMax/);

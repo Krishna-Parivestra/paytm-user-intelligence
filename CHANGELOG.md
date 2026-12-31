@@ -1,3 +1,11 @@
+## 1.2.6 — Aggregate quota resilience and In-App Events cooldown fix
+
+- Simplified the UTC-day In-App Events quota guard to a tenant-scoped `sync_logs` lookup with a JavaScript-computed UTC-midnight bind parameter; removes the failing joined/timezone-expression query before the AppsFlyer request.
+- Detects the explicit AppsFlyer `Limit reached for partners-daily-report` response and records it as `APPSFLYER_AGGREGATE_DAILY_QUOTA_EXCEEDED`.
+- Caches Partners by Date aggregate quota failures through the current UTC quota day, including the already-recorded v1.2.5 HTTP 403 response, avoiding repeated quota-consuming requests.
+- Treats Partners by Date as an optional aggregate enrichment in lightweight mode. Payable In-App Events and enabled Retargeting Events remain required; a Partners quota failure results in a visible partial sync rather than discarding successful payable-event ingestion.
+- Adds database error position/routine details to report-failure logs for faster diagnosis. No database migration required; existing rows and credentials are preserved.
+
 ## 1.2.5 — Lightweight aggregate sync
 
 - Default manual sync fetches Partners by Date (aggregate clicks, attributions and installs) plus payable In-App Events and Retargeting Events.
